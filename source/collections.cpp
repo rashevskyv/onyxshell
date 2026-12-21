@@ -306,7 +306,10 @@ void App::touchLaunch(const std::string& key) {
 
 void App::touchInAll(const std::string& path) {
     touchLaunch(path);
-    for (auto& e : allHb) if (e.first == path) { e.second = launchTime(path); writeTimes(allFile, allHb); break; }
+    // Запущений homebrew потрапляє в «Усі ігри» сам (а запущений знову — піднімається вгору)
+    const auto it = std::find_if(allHb.begin(), allHb.end(), [&](const auto& e) { return e.first == path; });
+    if (it != allHb.end()) it->second = launchTime(path); else allHb.push_back({ path, launchTime(path) });
+    writeTimes(allFile, allHb);
     buildAllCards();
 }
 

@@ -612,7 +612,14 @@ bool showNetworkSettings() {
     return true;
 }
 
-bool createUser() { return R_SUCCEEDED(pselShowUserCreator()); }
+bool createUser() {
+    // Як з Альбомом: системний аплет спершу явно забирає передній план, інакше вікно виходить позаду й одразу закривається
+    const Result fg = appletRequestToGetForeground();
+    const Result rc = pselShowUserCreator();
+    const Result back = appletRequestToGetForeground();
+    log("user creator: 0x%X (foreground before 0x%X, after 0x%X)", rc, fg, back);
+    return R_SUCCEEDED(rc);
+}
 bool editUserName(AccountUid uid) { return R_SUCCEEDED(pselShowUserNicknameEditor(uid)); }
 bool editUserIcon(AccountUid uid) { return R_SUCCEEDED(pselShowUserIconEditor(uid)); }
 

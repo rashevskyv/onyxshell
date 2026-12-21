@@ -172,7 +172,7 @@ void App::buildSettings() {
                 openModal(std::move(m));
             }));
         endCard(s);
-        s.items.push_back(action(T("Додати профіль"), "", [this](int) { sys::createUser(); reloadUsers(); buildSettings(); }));
+        s.items.push_back(action(T("Додати профіль"), "", [this](int) { if (!sys::createUser()) notify(T("Не вдалося створити профіль")); reloadUsers(); buildSettings(); }));
         {   // як у стоковому меню: діє, лише коли на консолі один профіль
             const bool skip = sys::skipUserSelect();
             s.items.push_back(toggle(T("Пропускати вибір користувача"), skip, [skip, this](int) { sys::setSkipUserSelect(!skip); buildSettings(); }));

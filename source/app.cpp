@@ -318,7 +318,7 @@ void App::openPeople(std::function<void(int)> pick, bool withAdd) {
     for (int i = 0; i < int(users.size()); i++)
         m.opts.push_back({ users[i].name, "", false, [pick, i] { pick(i); }, MIFace, i < int(avatars.size()) ? avatars[i] : Image{} });
     if (withAdd)
-        m.opts.push_back({ T("Додати"), "", false, [this] { closeModal(); sys::createUser(); reloadUsers(); }, MIPlus });
+        m.opts.push_back({ T("Додати"), "", false, [this] { closeModal(); if (!sys::createUser()) notify(T("Не вдалося створити профіль")); reloadUsers(); }, MIPlus });
     openModal(std::move(m));
     mi = std::clamp(curUser, 0, std::max(0, int(users.size()) - 1));
     peopleLast = -1;

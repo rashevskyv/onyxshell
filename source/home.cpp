@@ -147,6 +147,15 @@ void App::drawTop(float dt) {
         shimmerStroke(1.f, acx - fr, acy - fr, 2 * fr, 2 * fr, [&] { nvgCircle(vg, acx, acy, fr - FOCUS_W / 2); });
     }
     hits.push_back({ { acx - AV / 2 - 8, acy - AV / 2 - 8, AV + 16, AV + 16 }, HTopItem, TopAvatar, 0 });
+    if (users.size() > 1 && curUser >= 0) {                  // кілька профілів: ім'я під аватаром і стрілка — видно, що профіль можна змінити
+        const std::string nm = ellipsize(uname, 14, Medium, 130);
+        const float lh = 26, lw = textWidth(nm, 14, Medium) + 40, lx = acx - AV / 2 - RING, ly = acy + AV / 2 + RING + 6;
+        backing(lx, ly, lw, lh, lh / 2, 175);
+        textMid(nm, 14, Medium, lx + 14, ly + lh / 2, INK, Left, int(lw));
+        const float ax = lx + lw - 16, ay = ly + lh / 2;
+        line(ax - 4, ay - 2, ax, ay + 2, 2, INK); line(ax, ay + 2, ax + 4, ay - 2, 2, INK);
+        hits.push_back({ { lx, ly, lw, lh }, HTopItem, TopAvatar, 0 });
+    }
     if (playing && pw > 30) drawPlaying(px, acy, 1 - islandA);
     if (islandA > .01f && pw > lead) {                       // текст «острова» — у межах капсули, що розгортається
         if (open) islandShown = itext;
