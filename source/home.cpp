@@ -187,6 +187,15 @@ void App::drawDock() {
     for (int k = 0; k < n; k++) {
         const float cx = x0 + P + k * B + B / 2;
         dockX[items[k]] = cx;
+        if (items[k] == TopKefir && kefir) {                  // справжній значок Kefir Hub (кольоровий) замість літери
+            if (!kefirIconTried) {
+                kefirIconTried = true;
+                const auto jpg = sys::nroIconJpg("sdmc:/hbmenu.nro");
+                if (!jpg.empty()) covers::request(kKefirIconKey, jpg);
+            }
+            if (kefirIcon) { const float s = 40 * pressScale(keys[k]); image(kefirIcon, cx - s / 2, Y - s / 2, s, s, 10, 1.f); }
+            else icon(ico[k], cx, Y, 32 * pressScale(keys[k]), INK);
+        } else
         icon(ico[k], cx, Y, 32 * pressScale(keys[k]), INK);
         if (topOn(items[k])) {
             const float fr = H / 2 - 4 + FOCUS_W;
@@ -739,6 +748,7 @@ void App::pumpCovers() {
         }
         if (d.px.empty()) continue;                           // зіпсована — лишається літера
         Image* im = nullptr;
+        if (d.key == kKefirIconKey) im = &kefirIcon;
         for (auto& t : tiles) if (t.g.id == d.key && t.tried) im = &t.icon;
         for (size_t i = 0; !im && i < nros.size(); i++) if (nroTried[i] && nroKey(nros[i].path) == d.key) im = &nroIcon[i];
         if (!im) continue;                                    // гри вже немає в списку

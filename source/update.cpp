@@ -29,7 +29,8 @@ constexpr auto stateFile = "sdmc:/config/onyxshell/update.txt";   // "<час о
 constexpr auto dir = "sdmc:/config/onyxshell/update";
 constexpr auto readyFile = "sdmc:/config/onyxshell/update/version.txt";   // є лише тоді, коли всі файли вже завантажені й звірені
 constexpr auto apiHost = "api.github.com";
-constexpr auto apiPath = "/repos/dmhol/onyxshell/releases/latest";
+// Спершу релізи нашого форку; якщо в ньому релізів ще нема (404) — релізи автора.
+constexpr const char* apiPaths[] = { "/repos/rashevskyv/onyxshell/releases/latest", "/repos/dmhol/onyxshell/releases/latest" };
 constexpr long kDay = 24 * 60 * 60;
 constexpr u64 kRetry = 60 * 60;                                   // невдалу автоматичну спробу повторюємо не частіше ніж раз на годину, с
 
@@ -274,8 +275,13 @@ void run(void* arg) {
     if (!quit && sys::net().connected && net::up()) {
         if (R_SUCCEEDED(sslInitialize(3))) {
             std::string body;
-            const int status = get(std::string("https://") + apiHost + apiPath, "application/vnd.github+json",
-                                   [&](const char* d, size_t k) { body.append(d, k); return body.size() < 1024 * 1024; });
+            int status = 0;
+            for (const char* path : apiPaths) {
+                body.clear();
+                status = get(std::string("https://") + apiHost + path, "application/vnd.github+json",
+                             [&](const char* d, size_t k) { body.append(d, k); return body.size() < 1024 * 1024; });
+                if (status != 404) break;                      // 404 — у цьому репозиторії релізів нема, пробуємо наступний
+            }
             std::string tag = status == 200 ? jsonValue(body, 0, "tag_name") : "";
             sys::log("update check: HTTP %d, latest %s", status, tag.empty() ? "-" : tag.c_str());
             if (status == 200 || status == 404) {              // 404 — релізів ще нема

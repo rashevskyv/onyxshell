@@ -575,6 +575,7 @@ void App::loadAvatars() {
 void App::graphicsReset() {
     for (auto& t : tiles) { t.icon = {}; t.tried = false; }   // обкладинки довантажаться, щойно їх знову побачать
     for (auto& im : nroIcon) im = {};
+    kefirIcon = {}; kefirIconTried = false;
     std::fill(nroTried.begin(), nroTried.end(), u8(0));
     coverBorn.clear();
     for (auto& th : bgThumbs) th = {};

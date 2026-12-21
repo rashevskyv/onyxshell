@@ -128,6 +128,7 @@ void init();
 
 void log(const char* fmt, ...);
 std::string nroTitle(const char* path);
+std::vector<u8> nroIconJpg(const char* path);           // значок (JPEG) із .nro; порожній, якщо його нема
 bool nroAssets(FILE* f, u32& size, u8 (&aset)[0x38]);   // розмір програми .nro і заголовок ASET за нею
 // Homebrew для бібліотеки: усі .nro у sdmc:/switch і на рівень глибше (як hbmenu / Kefir Hub). Шукаються у фоновому потоці.
 struct Nro { std::string path, name; std::vector<u8> iconJpg; u64 size = 0, mtime = 0; bool same = false; };   // mtime — дата файлу (для сортування ще не запущених)

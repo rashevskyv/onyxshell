@@ -273,7 +273,9 @@ private:
     int bgIndex = 0;
 
     // ресурси
-    bool kefir = false;                                   // sdmc:/hbmenu.nro — це Kefir Hub: на кнопці hbmenu значок Kefir
+    Image kefirIcon; bool kefirIconTried = false;          // значок Kefir Hub із hbmenu.nro — на кнопці в доці замість літери
+    static constexpr u64 kKefirIconKey = 0xE0FEF1B0B0000001ULL;
+    bool kefir = false;                                  // sdmc:/hbmenu.nro — це Kefir Hub: на кнопці hbmenu значок Kefir
     bool hasHb = false;                                   // є sdmc:/hbmenu.nro — у верхній панелі й доку кнопка hbmenu
     void openKefir();
     void powerDown(bool off);                           // зберегти, екран зі значком, системна послідовність (запасне — bpc)

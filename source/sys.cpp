@@ -1106,6 +1106,12 @@ static bool readNro(const char* path, Nro& out) {
     return ok;
 }
 
+std::vector<u8> nroIconJpg(const char* path) {
+    Nro n; n.size = ~0ull;                            // лише значок; розмір тут не перевіряється
+    readNro(path, n);
+    return std::move(n.iconJpg);
+}
+
 static std::thread nroThread;
 static std::mutex nroMx;
 static std::vector<Nro> nroList;
