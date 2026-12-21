@@ -399,6 +399,11 @@ Net net() {
         n.bars = n.connected ? int(std::min<u32>(strength, 3)) : 0;
         if (type == NifmInternetConnectionType_Ethernet && n.connected) n.bars = 3;
     }
+    if (!n.airplane && bluetoothEnabled() && hosversionAtLeast(13, 0, 0) && ports::exists("btm:sys") && R_SUCCEEDED(btmsysInitialize())) {   // навушники: коротка сесія, їх рахує libnx
+        BtmAudioDevice list[8]{}; s32 cnt = 0;
+        n.headset = R_SUCCEEDED(btmsysGetConnectedAudioDevices(list, 8, &cnt)) && cnt > 0;
+        btmsysExit();
+    }
     return n;
 }
 

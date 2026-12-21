@@ -353,7 +353,7 @@ struct Ui {
     int row = 0, col = 0;
     std::vector<int> rows;
     float bright = .5f, vol = .5f, temp = 0;
-    bool wifi = true, bt = true, plane = false, autoB = false, charging = false;
+    bool wifi = true, bt = true, plane = false, autoB = false, charging = false, headset = false;
     int bars = 0; u32 pct = 100;
     s64 sdFree = 0, sdTotal = 0;
     std::string clock;
@@ -416,9 +416,11 @@ void buildRows() {
 }
 int colsOf(int row) { return row == RSys ? (cp.button ? 3 : 2) : 1; }
 
+bool headsetNow();                                                // нижче, поруч із вкладкою Bluetooth
 void refresh() {
     ui.bright = brightness(); ui.vol = volume(); ui.autoB = autoBrightness();
     ui.wifi = wifiOn(); ui.bt = btOn(); ui.plane = !ui.wifi && !ui.bt; ui.bars = wifiBars();
+    ui.headset = headsetNow();
     ui.pct = batteryPct(); ui.charging = charging();
     sdSpace(ui.sdFree, ui.sdTotal);
     ui.clock = clockNow();
@@ -518,6 +520,13 @@ void drawStatus(float right, float cy) {
             icons::wifiPart(pen, p, x + 12, cy, 26);
         }
     }
+    if (ui.headset && !ui.plane) {                                // навушники з Bluetooth: ліворуч від Wi-Fi
+        const float bx = x - 18, hx = x - 34;                     // bx — значок Bluetooth, hx — навушники
+        arc(hx, cy + 2, 7.5f, float(M_PI), 2 * float(M_PI), 2.2f, INK);
+        round(hx - 10, cy + 1, 5, 9, 2, INK); round(hx + 5, cy + 1, 5, 9, 2, INK);
+        ico(icons::Bluetooth, bx, cy, INK, .56f);
+        x -= 44;
+    }
     x -= 14;
     text(ui.clock, 20, Semi, x, cy, INK, Right);
 }
@@ -615,6 +624,22 @@ constexpr int BT_ROWS=9;                                          // прист�
 constexpr float BT_Y=72, BT_H=52, BT_STEP=56, BT_LIST_Y=BT_Y+BT_STEP+10;
 int curTab() { return bt.open ? 2 : player.open ? 1 : 0; }
 
+// Які вкладки показувати: у налаштуваннях оболонки (config.ini qmusic= / qbt=) «Музику» й «Bluetooth» можна вимкнути; «Панель» є завжди
+bool g_tabMusic=true, g_tabBt=true;
+void loadTabs() {
+    g_tabMusic=g_tabBt=true;
+    if (FILE* f=fopen("sdmc:/config/onyxshell/config.ini","r")) {
+        char line[128];
+        while (fgets(line,sizeof line,f)) {
+            if (!strncmp(line,"qmusic=",7)) g_tabMusic=atoi(line+7)!=0;
+            else if (!strncmp(line,"qbt=",4)) g_tabBt=atoi(line+4)!=0;
+        }
+        fclose(f);
+    }
+}
+bool tabOn(int t) { return t==0 || (t==1 ? g_tabMusic : g_tabBt); }
+int stepTab(int d) { for (int t=curTab()+d;t>=0 && t<=2;t+=d) if (tabOn(t)) return t; return curTab(); }
+
 // Розкладка плеєра: одна картка (назва, хвиля-перемотка, кнопки), під нею гучність і список
 namespace pl {
 constexpr float CARD_Y=72, TITLE_Y=100, ARTIST_Y=124, SEEK_Y=166, TIME_Y=192, CTRL_Y=240, CARD_H=211;
@@ -639,7 +664,9 @@ void musicTab(bool open) {
 
 void drawTabs(float ox) {
     float x=ox+MX0;
+    if (!tabOn(1) && !tabOn(2)) return;                               // одна вкладка — перемикати нічого
     for (int i=0;i<3;++i) {
+        if (!tabOn(i)) continue;
         auto label=i==2 ? "Bluetooth" : i ? T("Музика") : T("Панель");
         const float width=textWidth(label,15,Semi)+22;
         if (i==curTab()) round(x,20,width,36,18,CARD2);
@@ -858,9 +885,19 @@ void btRefresh() {
     if (keepRow) for (int i=0;i<int(bt.devs.size());++i) if (!memcmp(&bt.devs[i].addr,&keep,sizeof keep)) { bt.row=i+1; break; }
     bt.row=std::clamp(bt.row,0,int(bt.devs.size()));
 }
+// Підключені Bluetooth-навушники: для значка в рядку статусу. Коли вкладку відкрито — список уже свіжий; інакше коротка сесія btm:sys.
+bool headsetNow() {
+    if (!ui.bt) return false;
+    if (bt.ready) { for (const auto& d : bt.devs) if (d.state==2) return true; return false; }
+    if (!hosversionAtLeast(13,0,0) || !ports::exists("btm:sys") || R_FAILED(btmsysInitialize())) return false;
+    BtmAudioDevice list[8]{}; s32 n=0;
+    const bool on=R_SUCCEEDED(btmsysGetConnectedAudioDevices(list,8,&n)) && n>0;
+    btmsysExit();
+    return on;
+}
 void btEnter() { bt.open=true; bt.row=0; bt.first=0; bt.failed=false; ui.dragRow=-1; ui.ringInit=false; btRefresh(); }
 void setTab(int t) {                                               // 0 панель, 1 музика, 2 Bluetooth
-    if (t==curTab()) return;
+    if (t==curTab() || !tabOn(t)) return;
     if (bt.open) { bt.open=false; btClose(); }
     musicTab(t==1);
     if (t==2) btEnter();
@@ -1322,8 +1359,8 @@ Act handleButtons(u64 down) {
         if (down & HidNpadButton_B) { osnd::play(snd::Back); return ActHide; }
         return ActNone;
     }
-    if (down & HidNpadButton_L) { setTab(std::max(0, curTab() - 1)); return ActNone; }
-    if (down & HidNpadButton_R) { setTab(std::min(2, curTab() + 1)); return ActNone; }
+    if (down & HidNpadButton_L) { setTab(stepTab(-1)); return ActNone; }
+    if (down & HidNpadButton_R) { setTab(stepTab(1)); return ActNone; }
     if (bt.open) { if (down&HidNpadButton_B) return ActHide; btKeys(down); return ActNone; }
     if (player.open) { if (down&HidNpadButton_B) return ActHide; musicKeys(down); return ActNone; }
     buildRows();
@@ -1395,6 +1432,7 @@ int main(int argc, char** argv) {
         loadLang();
         ACCENT_HEX = theme::readAccent(0x6b9bff); ACCENT = rgb(ACCENT_HEX);
         buzz = hapticsOn();
+        loadTabs(); if (!tabOn(curTab())) setTab(0);                        // вкладку вимкнули в налаштуваннях, поки вона була відкрита
         osnd::g_enabled = soundsOn();
         if (!osnd::g_ok || osnd::g_clips.empty()) osnd::init();             // файл звуків з'являється після першого старту onyxshell
     };

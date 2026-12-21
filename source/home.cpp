@@ -102,6 +102,14 @@ float App::drawStatus(float right, float cy, bool interactive, bool withClock) {
         }
     }
     if (interactive) hits.push_back({ { wx - 6, cy - 30, 36, 60 }, HTopIcon, 2, 0 });              // Wi-Fi -> Налаштування → Інтернет
+    if (nt.headset) {                                         // Bluetooth-навушники: ліворуч від Wi-Fi (такий самий значок, як в оверлеї)
+        const float bx = x - 18, hx = x - 34;
+        NvgPen pen(INK);
+        pen.arc(hx, cy + 2, 7.5f, float(M_PI), 2 * float(M_PI), 2.2f);
+        fillRound(hx - 10, cy + 1, 5, 9, 2, INK); fillRound(hx + 5, cy + 1, 5, 9, 2, INK);
+        icon(icons::Bluetooth, bx, cy, 14, INK);
+        x -= 44;
+    }
     if (!withClock) return x;                                 // екран блокування: там свій великий годинник
     // годинник
     x -= 14;

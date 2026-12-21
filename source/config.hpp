@@ -17,6 +17,8 @@ struct Config {
     bool haptics = true;
     bool sounds = true;
     bool lockScreen = true;     // екран блокування після ввімкнення і сну (як «Блокування HOME-меню» у стоку)
+    bool quickMusic = true;     // вкладки швидкого меню (довге утримання HOME): «Музика» і «Bluetooth»; оверлей читає це сам
+    bool quickBt = true;
     bool developer = false;
     bool bridgeEnabled = false;
     // Бібліотека (вона ж головний екран)
@@ -51,6 +53,8 @@ struct Config {
             else if (k == "haptics") haptics = v == "1";
             else if (k == "sounds") sounds = v == "1";
             else if (k == "lock") lockScreen = v == "1";
+            else if (k == "qmusic") quickMusic = v == "1";
+            else if (k == "qbt") quickBt = v == "1";
             else if (k == "developer") developer = v == "1";
             else if (k == "bridge") bridgeEnabled = v == "1";
             else if (k == "lang") lang = atoi(v.c_str());
@@ -85,6 +89,7 @@ struct Config {
         for (const auto& [tab, code] : looks) fprintf(f, "look=%d|%s\n", code, tab.c_str());
         for (const auto& [tab, id] : tabBgs) fprintf(f, "tabbg=%s|%s\n", id.c_str(), tab.c_str());
         for (const auto& tab : tabOrder) fprintf(f, "taborder=%s\n", tab.c_str());
+        fprintf(f, "qmusic=%d\nqbt=%d\n", quickMusic ? 1 : 0, quickBt ? 1 : 0);
         if (developer) fprintf(f, "developer=1\n");
         if (developer && bridgeEnabled) fprintf(f, "bridge=1\n");
         if (!user.empty()) fprintf(f, "user=%s\n", user.c_str());

@@ -91,6 +91,11 @@ void App::buildSettings() {
         s.items.back().sub = T("Після ввімкнення і сну");
         if (soundsOk) s.items.push_back(toggle(T("Звуки інтерфейсу"), cfg.sounds, [this](int) { cfg.sounds = !cfg.sounds; snd::setEnabled(cfg.sounds); markDirty(); }));
         endCard(s);
+        // швидке меню (довге утримання HOME): вкладка «Панель» є завжди, решту можна вимкнути
+        s.items.push_back(toggle(T("Вкладка «Музика» у швидкому меню"), cfg.quickMusic, [this](int) { cfg.quickMusic = !cfg.quickMusic; markDirty(); }));
+        s.items.push_back(toggle(T("Вкладка «Bluetooth» у швидкому меню"), cfg.quickBt, [this](int) { cfg.quickBt = !cfg.quickBt; markDirty(); }));
+        s.items.back().sub = T("Меню, що відкривається довгим утриманням HOME");
+        endCard(s);
         {   // оновлення: сама перевіряє раз на добу й завантажує у фоні; тут — перевірити зараз або встановити завантажене
             const auto st = update::status();
             const std::string ready = update::readyVersion(), v = update::available();
@@ -396,7 +401,7 @@ void App::drawSettings(float dt) {
     };
 
     // розділи
-    const float LX = EDGE, LW = 360, TOP = 96, SH = 68, GROUP = 21, DX = LX + LW + 26, viewH = 720 - TOP - 80;
+    const float LX = EDGE, LW = 290, TOP = 96, SH = 68, GROUP = 21, DX = LX + LW + 26, viewH = 720 - TOP - 80;
     std::vector<float> secY(sets.size());                    // між групами — лінія з проміжком
     float navH = 0;
     for (int i = 0; i < int(sets.size()); i++) { if (i && sets[i].groupStart) navH += GROUP; secY[i] = navH; navH += SH + 4; }
@@ -416,13 +421,20 @@ void App::drawSettings(float dt) {
         const bool sel = i == si;
         if (sel) fillRound(LX, y, LW, SH, R_S, ROWC);
         if (sel && !setInItems && zone == ZSet) focusRect(LX, y, LW, SH, R_S);
-        if (sets[i].icon >= 0) icon(sets[i].icon, LX + 36, y + SH / 2, 30, sel ? INK : INK2);
-        textMid(sets[i].name, 21, sel ? Medium : Regular, LX + 72, y + SH / 2, sel ? INK : INK2);
+        if (sets[i].icon >= 0) icon(sets[i].icon, LX + 32, y + SH / 2, 28, sel ? INK : INK2);
+        textMid(sets[i].name, 20, sel ? Medium : Regular, LX + 64, y + SH / 2, sel ? INK : INK2, Left, int(LW - 64 - 12));
         // зона дотику — від краю екрана до роздільника і впритул до сусідніх рядків: повз розділ не влучити
         const float top = std::max(TOP, y - 2), end = std::min(TOP + viewH, y + SH + 2);
         if (end > top) hits.push_back({ { 0, top, DX, end - top }, HSetSec, i, 0 });
     }
     resetScissor();
+    if (navSwipe.limit > 0) {                                // смуга прокрутки списку розділів: видно, що нижче є ще
+        const float x = LX + LW + 8, y0 = TOP + slide;
+        const float contentH = navH - 4, thumbH = std::max(32.f, viewH * viewH / contentH);
+        const float offset = (viewH - thumbH) * (navScroll / navSwipe.limit);
+        fillRound(x, y0, 4, viewH, 2, TRK);
+        fillRound(x, y0 + offset, 4, thumbH, 2, INK2);
+    }
     fillRect(DX, TOP, 1, 720 - TOP - 70, SEP);
 
     // пункти
