@@ -80,7 +80,7 @@ void App::buildSettings() {
         SetItem ri = choice(T("Колір рамки"), ringName[rp], [this, rp, ringCode](int d) {
             const int n = int(ringCode.size());
             cfg.ring = ringCode[((rp + d) % n + n) % n]; markDirty(); }, ringName, rp);
-        if (cfg.ring >= 2) { ri.swatch = true; ri.swatchC = rgb(ACCENTS[ringCode[rp] - 2]); }
+        if (ringCode[rp] >= 2) { ri.swatch = true; ri.swatchC = rgb(ACCENTS[ringCode[rp] - 2]); }
         s.items.push_back(ri);
         if (!bgs.empty()) {
             std::vector<std::string> names; for (auto& b : bgs) names.push_back(T(b.name.c_str()));
