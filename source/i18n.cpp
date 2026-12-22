@@ -257,10 +257,10 @@ static const char* const EN[][2] = {
     { "жовтня", "October" }, { "листопада", "November" }, { "грудня", "December" }, { "{w}, {d} {m}", "{w}, {m} {d}" },
 };
 
-#include "i18n_data.inc"                                 // TR: решта мов, рядки в порядку EN (tools/i18n.py)
+#include "i18n_data.inc"                                 // TR: усі мови, рядки в порядку EN (tools/i18n.py)
 constexpr int ROWS = sizeof EN / sizeof *EN;
 static_assert(ROWS == TR_ROWS, "tools/i18n.py прочитав не всі рядки таблиці EN");
-static_assert(sizeof TR / sizeof *TR == langs::COUNT - 2, "langs.hpp і i18n_data.inc розійшлися");
+static_assert(sizeof TR / sizeof *TR == langs::COUNT, "langs.hpp і i18n_data.inc розійшлися");
 static const char* text[ROWS];                          // рядки поточної мови
 
 static const std::unordered_map<std::string_view, int>& table() {
@@ -274,13 +274,13 @@ static const std::unordered_map<std::string_view, int>& table() {
 
 void set(int lang) {
     lang = langs::clamp(lang);
-    langs::load(lang, EN, TR, text, ROWS);
+    langs::load(lang, false, EN, TR, text, ROWS);
     cur = lang;
 }
 int get() { return cur; }
 
 const char* tr(const char* uk) {
-    if (cur == 0 || !uk) return uk;
+    if (!uk || !text[0]) return uk;                      // мову ще не задано
     auto& t = table();
     auto it = t.find(uk);
     return it == t.end() ? uk : text[it->second];

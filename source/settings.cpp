@@ -448,14 +448,13 @@ void App::drawSettings(float dt) {
         if (end > top) hits.push_back({ { 0, top, DX, end - top }, HSetSec, i, 0 });
     }
     resetScissor();
-    if (navSwipe.limit > 0) {                                // смуга прокрутки списку розділів: видно, що нижче є ще
-        const float x = LX + LW + 8, y0 = TOP + slide;
+    if (navSwipe.limit > 0) {                                // роздільник водночас є смугою прокрутки списку розділів
+        const float x = DX - 2, y0 = TOP + slide;
         const float contentH = navH - 4, thumbH = std::max(32.f, viewH * viewH / contentH);
         const float offset = (viewH - thumbH) * (navScroll / navSwipe.limit);
         fillRound(x, y0, 4, viewH, 2, TRK);
         fillRound(x, y0 + offset, 4, thumbH, 2, INK2);
-    }
-    fillRect(DX, TOP, 1, 720 - TOP - 70, SEP);
+    } else fillRect(DX, TOP, 1, 720 - TOP - 70, SEP);
 
     // пункти
     SetSection& sec = sets[si];                       // не const: перенесені підписи пунктів запам'ятовуються в них

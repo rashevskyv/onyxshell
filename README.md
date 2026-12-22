@@ -25,7 +25,7 @@ Onyx Shell replaces the Switch HOME menu. It looks calm: true black for OLED scr
 - **Move games between memory and SD card**, manage updates and DLC, set a language per game. Also behind +.
 - **Background from a screenshot.** Any Album shot, your own picture or an animated WebP.
 - **1080p on a TV**, with volume bars and notifications in the same style.
-- **27 languages.** Settings → Shell → Shell language. The texts are in `i18n/<code>.json`; `python tools/i18n.py check` finds missing strings.
+- **27 languages.** Settings → Shell → Shell language. The texts are in `i18n/<code>.json`; `python tools/i18n.py check` finds missing strings. To change a text without a build, copy the file to `sd:/config/onyxshell/i18n/<code>.json`, edit the text after the colon and restart. The file may hold only the changed lines.
 - **Updates itself.** It checks for a new release once a day and downloads it in the background. Settings → Shell → Install update.
 
 ## Installation

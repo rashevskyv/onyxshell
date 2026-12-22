@@ -176,8 +176,8 @@ static const char* const EN[][2] = {
     { "червня", "June" }, { "липня", "July" }, { "серпня", "August" }, { "вересня", "September" },
     { "жовтня", "October" }, { "листопада", "November" }, { "грудня", "December" }, { "{w}, {d} {m}", "{w}, {m} {d}" },
 };
-#include "i18n_data.inc"               // TR: решта мов, рядки в порядку EN (tools/i18n.py)
-static_assert(sizeof EN / sizeof *EN == TR_ROWS && sizeof TR / sizeof *TR == langs::COUNT - 2);
+#include "i18n_data.inc"               // TR: усі мови, рядки в порядку EN (tools/i18n.py)
+static_assert(sizeof EN / sizeof *EN == TR_ROWS && sizeof TR / sizeof *TR == langs::COUNT);
 static const char* g_text[TR_ROWS];       // рядки поточної мови
 
 void loadLang() {
@@ -188,7 +188,7 @@ void loadLang() {
         fclose(f);
     }
     lang = langs::clamp(lang);
-    langs::load(lang, EN, TR, g_text, TR_ROWS);
+    langs::load(lang, true, EN, TR, g_text, TR_ROWS);
     gfx::setLang(lang);
 }
 const char* T(const char* uk) {

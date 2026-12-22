@@ -6,7 +6,8 @@ python tools/i18n.py check        звірити переклади: усі ря
 python tools/i18n.py check width  ще й показати рядки, помітно ширші за український та англійський (для коротких підписів)
 python tools/i18n.py todo <код>   чого бракує в мові (JSON: ключ -> англійський)
 
-Ключ — український рядок. Розділ "menu" — рядки з source/i18n.cpp; "overlay" — рядки onyxoverlay, яких у меню немає
+Ключ — український рядок з коду, його не міняти; правити лише значення після двокрапки (і в uk.json теж).
+Той самий файл працює й без збірки: на SD-картці це config/onyxshell/i18n/<код>.json (див. langs.hpp). Розділ "menu" — рядки з source/i18n.cpp; "overlay" — рядки onyxoverlay, яких у меню немає
 або які там перекладено інакше.
 """
 import json, os, re, sys
@@ -29,7 +30,7 @@ def table(path):
 
 
 def langs():
-    return re.findall(r'\{ "(\w+)", "', read("source/langs.hpp"))[2:]      # без uk та en
+    return re.findall(r'\{ "(\w+)", "', read("source/langs.hpp"))
 
 
 def load(code):
@@ -52,8 +53,9 @@ def generate():
         for code, d in data:
             out.append(f"// {code}\n")
             m, o = d.get("menu", {}), d.get("overlay", {})
-            for k, _en in rows:
+            for k, en in rows:
                 v = m.get(k, "") if section == "menu" else o.get(k) or m.get(k, "")
+                if v == (k if code == "uk" else en): v = ""            # такий самий рядок уже є в таблиці EN
                 out.append('"' + v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '\\0"\n')
             out.append(",\n")
         text = "".join(out) + "};\n"
@@ -117,7 +119,7 @@ def check(width):
                 miss = [ch for ch in v if ord(ch) not in adv]
                 if code in CJK: miss = [ch for ch in miss if not (0x2E80 <= ord(ch) <= 0x9FFF or 0xAC00 <= ord(ch) <= 0xD7A3 or 0xFF00 <= ord(ch) <= 0xFFEF)]
                 if miss: errs.append("немає у шрифті: " + "".join(miss))
-                if code != "be" and re.search("[А-яЁёІіЇїЄєҐґ]", v.replace("«К»", "")): errs.append("кирилиця")
+                if code not in ("uk", "be") and re.search("[А-яЁёІіЇїЄєҐґ]", v.replace("«К»", "")): errs.append("кирилиця")
                 if len(v.encode()) > 110 and "%" in k: errs.append("задовгий для буфера")
                 for e in errs: say(k, e); bad += 1
                 if width and v and len(en) < 34 and size(v) > 1.35 * max(size(k), size(en)) and size(v) > 7: say(k, f"ширина {size(v):.1f} проти {max(size(k), size(en)):.1f}")
