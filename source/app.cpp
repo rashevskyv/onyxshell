@@ -1196,7 +1196,8 @@ int App::run() {
         sys::stage("audio scan");
         if (audioReady && (asleep || !((zone == ZSet || (zone == ZModal && beforeModal == ZSet)) && sets[si].icon == icons::Bluetooth))) stopAudioScan();
         sys::stage("bridge allow");
-        if (bridge::active()) bridge::allow(zone != ZLock);         // на час сну Bridge і так зупинений (pauseNet)
+        // На час сну Bridge і так зупинений (pauseNet). З довірою — і за екрана блокування: інакше після перезавантаження з ПК не зайти
+        if (bridge::active()) { bridge::trust(cfg.bridgeTrust); bridge::allow(zone != ZLock || cfg.bridgeTrust); }
         if (asleep) {                                                // сон: жодних кадрів, лише повідомлення системи
             // Будить лише ядро — «прокинулись» (26) чи HOME; ввід під час сну не опитуємо
             sys::stage("asleep");
@@ -1256,7 +1257,7 @@ int App::run() {
         }
         sys::stage("input");
         if (!bridge::saveBusy() && !resuming) input(dt);
-        if (bridge::active() && running && !asleep && zone != ZLock && !contentWorker.joinable()) bridgeInput(dt);
+        if (bridge::active() && running && !asleep && (zone != ZLock || cfg.bridgeTrust) && !contentWorker.joinable()) bridgeInput(dt);
         sys::vibrateUpdate();
         if (nowSec() >= updateCheckAt && zone != ZLock) {      // нова версія на GitHub — одне сповіщення на версію
             updateCheckAt = nowSec() + 5;

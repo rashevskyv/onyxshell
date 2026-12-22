@@ -175,6 +175,8 @@ static const char* const EN[][2] = {
     { "Режим розробника вимкнено", "Developer mode disabled" },
     { "Режим розробника вже ввімкнено", "Developer mode is already enabled" },
     { "Сполучити ПК", "Pair PC" }, { "Забути ПК", "Forget PC" },
+    { "Керувати з ПК без підтверджень", "Control from PC without confirmation" },
+    { "Файли на SD-карті, встановлення збірок і перезавантаження", "SD card files, build installs and restarts" },
     { "ПК підключено", "PC paired" },
     { "Не вдалося запустити Onyx Bridge", "Could not start Onyx Bridge" },
     { "Застосувати збірку з ПК?", "Apply build from PC?" },

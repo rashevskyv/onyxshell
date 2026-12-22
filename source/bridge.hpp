@@ -20,6 +20,7 @@ bool pairedNow();
 void cancelPair();
 void forget();
 void allow(bool value);
+void trust(bool value);              // без згоди на консолі: файли на SD (вмикають лише на самій консолі)
 std::string take();
 uint64_t approvalId();
 void resolve(uint64_t id, const std::string& text, bool ok);

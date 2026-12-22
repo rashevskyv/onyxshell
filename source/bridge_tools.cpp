@@ -171,9 +171,6 @@ bool App::bridgeTools(const std::string& op) {
         modal.focus=mi=0;
         return done("Confirm HOME change and reboot on Switch");
     }
-    if (op=="system reboot") return confirm(T("Перезавантажити консоль?"),[this]{
-        powerDown(false);
-    });
     if (op=="system nfc_on" || op=="system nfc_off" || op=="system usb3_on" || op=="system usb3_off") {
         bool usb=op.starts_with("system usb3"), on=op.ends_with("_on");
         std::string label=usb?T("USB 3.0 у доку"):"NFC";

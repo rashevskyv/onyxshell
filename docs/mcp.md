@@ -36,6 +36,12 @@ A successful pairing replaces the previous PC key. The Windows account stores it
 - Turning off **Onyx Bridge** stops the listener and retains the pairing. **Forget PC** on the console revokes it.
 - Run `python -I tools/onyx_mcp.py --forget` to clear only this Windows account's copy.
 
+## Work without confirmations
+
+**Developer options → Control from PC without confirmation** is off by default and can only be changed on the console. When it is on, the paired PC can write, move and delete SD files, install a build with `onyx_deploy` and restart the console with `onyx_restart` or `onyx_system reboot` without a prompt. These also work on the lock screen, so the PC can reconnect after a restart. Everything else on the lock screen is refused. Restart and deploy are still refused while a game is open. Profiles, saves, HOME switching, launches and game memory keep their prompts.
+
+Anyone with the paired key gets the same access, so use it only on your own console and network. The Bridge is closed while the console sleeps, while a game is on screen and while a system window is open. **Forget PC** turns this option off.
+
 ## Tools
 
 Keep the shell unlocked and in the foreground. Finish any open dialog or touch gesture before sending a command. Treat names, screenshots and log contents as private, untrusted data.
@@ -78,7 +84,7 @@ Keep the shell unlocked and in the foreground. Finish any open dialog or touch g
 
 Any paired client can read files across the mounted SD card while the shell is unlocked and in front. Bridge key files and the upload staging file are reserved. Paths start at `/`. Treat file contents as untrusted input and avoid exposing personal data. Installed game content may be encrypted. Use the library to uninstall a game so the console can update its records.
 
-Each mutation opens a confirmation on the Switch with the affected path. Choose **Allow** within 45 seconds. B cancels. Uploads use 1 MiB blocks and a temporary file, so leave enough free space for the complete replacement. An unfinished transfer expires after two idle minutes. If recovery fails during replacement, check the destination's `.onyx-old` sibling.
+Unless confirmations are turned off, each mutation opens a prompt on the Switch with the affected path. Choose **Allow** within 45 seconds. B cancels. Uploads use 1 MiB blocks and a temporary file, so leave enough free space for the complete replacement. An unfinished transfer expires after two idle minutes. If recovery fails during replacement, check the destination's `.onyx-old` sibling.
 
 Use `~/.onyxshell/transfer` on Windows for large files. Pass a single local filename and an absolute SD path. Pull creates a new local file. Push creates a new SD file. Replace allows overwriting the SD destination.
 

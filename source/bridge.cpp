@@ -29,7 +29,7 @@ constexpr char coreBackup[] = "sdmc:/config/onyxshell/onyxcore.nsp.previous";
 constexpr int port = 49736;
 Thread worker;
 int listener = -1;
-std::atomic<bool> quit{false}, available{false};
+std::atomic<bool> quit{false}, available{false}, trusted{false};
 alignas(16) u8 secret[16];
 bool hasSecret = false;
 std::atomic<u64> pairUntil{0};
@@ -239,6 +239,7 @@ Bytes handle(const Bytes& data) {
             if (ready.empty() || ready.front()) return ready;
         }
         return fileRequest(data,[](const std::string& action,const std::string& detail) {
+            if (trusted) return true;
             auto answer=callUI("confirm "+action+" "+detail,true);
             return answer==Bytes{0,'O','K'};
         });
@@ -411,6 +412,7 @@ void serve(void*) {
 bool paired() { return access(keyPath,F_OK)==0; }
 bool active() { return listener>=0; }
 void allow(bool value) { available=value; if (!value) cancelPair(); }
+void trust(bool value) { trusted=value; }
 bool pairing() { return pairUntil.load()>clockMs(); }
 bool pairedNow() { return enrolled.exchange(false); }
 void cancelPair() { pairUntil=0; }

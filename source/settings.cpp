@@ -301,7 +301,7 @@ void App::buildSettings() {
         SetSection s{ T("Для розробників"), "", {}, icons::Developer };
         s.items.push_back(toggle(T("Режим розробника"), true, [this](int) {
             cfg.developer = false;
-            cfg.bridgeEnabled = false;
+            cfg.bridgeEnabled = cfg.bridgeTrust = false;
             bridge::forget();
             markDirty();
             si = sj = 0;
@@ -332,8 +332,10 @@ void App::buildSettings() {
             s.items.push_back(info(T("IP-адреса"), sys::ipAddress()));
         }
         if (bridge::paired()) {
+            s.items.push_back(toggle(T("Керувати з ПК без підтверджень"), cfg.bridgeTrust, [this](int) { cfg.bridgeTrust = !cfg.bridgeTrust; markDirty(); }));
+            s.items.back().sub = T("Файли на SD-карті, встановлення збірок і перезавантаження");
             auto forget = action(T("Забути ПК"), "", [this](int) {
-                cfg.bridgeEnabled = false;
+                cfg.bridgeEnabled = cfg.bridgeTrust = false;
                 bridge::forget();
                 markDirty();
                 sj = 1;
