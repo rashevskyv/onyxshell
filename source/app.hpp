@@ -637,6 +637,9 @@ private:
     void drawLibrary(float dt);
     void drawLibGrid(int tab, float dx, float alpha, bool live, float dt);
     void drawLibRow(int tab, float dx, float a0, bool live, float dt);   // один рядок — як колишній головний ряд
+    struct CardInfo { std::string file, version, author, stat; };   // stat — розмір .nro чи час у грі; порожнє не показуємо
+    CardInfo cardInfo(CardRef c) const;
+    void drawCellText(CardRef c, const Rect& cell, float a, bool focused);   // назва й подробиці у виглядах «Список» і «Деталі»
     void drawCard(int tab, int pos, float tx, float ty, float w, float a, bool ring, int focusKey, float lift, float dt);
     std::string cardPressKey(int tab, int pos) const;
     LibName& cardLibName(int tab, int pos);

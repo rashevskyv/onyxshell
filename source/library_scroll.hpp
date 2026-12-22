@@ -17,11 +17,34 @@ struct LibraryScroll {
     static inline int columns = 6, rows = 1, pageCols = 1;   // pageCols — стовпців на екрані (горизонтальна)
     static inline float tile = 168, gap = 24, step = 216, first = 172;   // step — крок рядка (вертикально) чи стовпця (горизонтально)
     static constexpr float rowGrow = 256.f / 216.f;     // один рядок: вибрана більша, як на колишньому головному екрані
+    // Вигляди з подробицями (файл, версія, автор), як у Kefir Hub. Клітинка cellW × cellH, у ній зліва значок tile × tile
+    // з полем pad і текст; у RowInfo — звичайний ряд плиток, а подробиці під назвою.
+    enum View { Tiles, List, Details, RowInfo };
+    static inline View view = Tiles;
+    static inline float cellW = 168, cellH = 168, pad = 0;
+    static bool textCells() { return view == List || view == Details; }
 
+    // nRows: горизонтально 1–3 — рядки, 4 — RowInfo; вертикально 4 — List, 5 — Details, решта — сітка
     static void configure(bool horiz, int nRows, int size) {
         horizontal = horiz;
         size = std::clamp(size, 0, 2);
-        if (!horiz) {                                      // 8 / 6 / 5 у ряд на всю ширину між полями
+        view = horiz ? (nRows == 4 ? RowInfo : Tiles) : nRows == 4 ? List : nRows == 5 ? Details : Tiles;
+        if (view == RowInfo) nRows = 1;
+        pad = 0;
+        if (textCells()) {
+            static constexpr float listH[3] = { 56, 70, 84 }, icon[3] = { 92, 116, 140 };
+            static constexpr int cols[3] = { 4, 3, 2 };
+            columns = view == List ? 1 : cols[size]; rows = 0;
+            gap = view == List ? 8 : 20;
+            pad = view == List ? 8 : 12;
+            tile = view == List ? listH[size] - 2 * pad : icon[size];
+            cellH = tile + 2 * pad;
+            cellW = (right - left - gap * (columns - 1)) / columns;
+            step = cellH + gap;
+            first = top + 14;
+            return;
+        }
+        if (!horiz) {                                    // 8 / 6 / 5 у ряд на всю ширину між полями
             static constexpr int cols[3] = { 8, 6, 5 };
             static constexpr float gaps[3] = { 18, 24, 28 };
             columns = cols[size]; rows = 0; gap = gaps[size];
@@ -38,9 +61,10 @@ struct LibraryScroll {
             // блок рядків — по центру видимої зони; в одному рядку плитка стоїть ближче до низу, назва — над нею
             const float rowH = tile + 40, block = rows * rowH - 40 + 30;
             // один ряд: блок «назва + збільшена вибрана плитка» — рівно посередині між верхнім рядком і доком
-            const float rowBlock = tile * rowGrow + 62, rowBottom = (barBottom + bottom) / 2 + rowBlock / 2;
+            const float rowBlock = tile * rowGrow + (view == RowInfo ? 88 : 62), rowBottom = (barBottom + bottom) / 2 + rowBlock / 2;
             first = rows == 1 ? rowBottom - tile : barBottom + std::max(14.f, (bottom - barBottom - block) / 2);   // 2–3 ряди — теж рівно між верхнім рядком і доком
         }
+        cellW = cellH = tile;
     }
     // позиція картки: лівий верхній кут без прокрутки
     // горизонтальна: екран — pageCols × rows плиток, усередині рядками
@@ -50,7 +74,7 @@ struct LibraryScroll {
     static int rowOf(int i) { return i % perPage() / pageCols; }
     static int at(int col, int row) { return col / pageCols * perPage() + row * pageCols + col % pageCols; }   // може бути ≥ count
     static float pageX(int i) { return pageOf(i) * pageCols * step; }      // прокрутка, з якою екран картки стоїть від лівого поля
-    static float cellX(int i) { return horizontal ? left + colOf(i) * step : left + (i % columns) * (tile + gap); }
+    static float cellX(int i) { return horizontal ? left + colOf(i) * step : left + (i % columns) * (cellW + gap); }
     static float cellY(int i) { return horizontal ? first + rowOf(i) * (tile + 40) : first + (i / columns) * step; }
     static int lineOf(int i) { return horizontal ? colOf(i) : i / columns; }   // номер стовпця / рядка вздовж прокрутки
 

@@ -531,11 +531,11 @@ void App::drawCard(int tab, int pos, float tx, float ty, float w, float a, bool 
     if (fade < 1) { fillRound(tx, ty, w, w, r, withA(tint, a)); textCentered(letter, int(w * .31f), Semi, tx + w / 2, ty + w / 2, withA(INK, a * (1 - fade))); }
     if (*im) image(*im, tx, ty, w, w, r, a * fade);
     if (ring) focusRect = { tx, ty, w, w };
-    if (!card.hb && tiles[view[lv(card.index)]].g.onCard) {
+    if (!card.hb && w >= 90 && tiles[view[lv(card.index)]].g.onCard) {
         fillRound(tx+6, ty+6, 26, 26, 7, withA(rgb(0x121212), a*.82f));
         icon(icons::Card, tx+19, ty+19, 19, withA(INK,a));
     }
-    if (cardActive(card)) {   // запущена — чорна плашка «Грає» знизу, як на Switch 2
+    if (cardActive(card) && !LibraryScroll::textCells()) {   // (у виглядах з текстом «Грає» пише drawCellText) запущена — чорна плашка «Грає» знизу, як на Switch 2
         const float k = std::clamp(w / 216.f, .6f, 1.2f), fs = 15 * k, ph = 30 * k;
         const std::string label = T("Грає");
         const float pw = std::min(w - 16 * k, textWidth(label, int(fs), Medium) + 34 * k);
@@ -543,6 +543,50 @@ void App::drawCard(int tab, int pos, float tx, float ty, float w, float a, bool 
         textCentered(label, int(fs), Medium, tx + w / 2, ty + w - ph / 2 - 10 * k, withA(INK, a));
     }
     if (ring) gameRing(tx, ty, w, w, r, a, focusKey, dt);
+}
+
+App::CardInfo App::cardInfo(CardRef c) const {
+    if (c.hb) {
+        const auto& n = nros[c.index];
+        return { n.path.substr(n.path.rfind('/') + 1), n.version, n.author, i18n::fmt("%.1f МБ", double(n.size) / 1048576) };
+    }
+    const auto& g = tiles[view[lv(c.index)]].g;
+    const int m = int(g.playMinutes);
+    return { "", g.version, "", m >= 60 ? i18n::fmt("%d год %d хв", m / 60, m % 60) : m > 0 ? i18n::fmt("%d хв", m) : "" };
+}
+
+static std::string joinDots(std::initializer_list<std::string> parts) {
+    std::string out;
+    for (const auto& p : parts) if (!p.empty()) out += (out.empty() ? "" : "  ·  ") + p;
+    return out;
+}
+
+void App::drawCellText(CardRef c, const Rect& cell, float a, bool focused) {
+    using L = LibraryScroll;
+    const CardInfo in = cardInfo(c);
+    const bool active = cardActive(c);
+    const float cy = cell.y + cell.h / 2, x = cell.x + L::tile + 2 * L::pad + 6, right = cell.x + cell.w - 16;
+    const Color name = withA(INK, a), sub = withA(focused ? INK2 : INK3, a);
+    if (L::view == L::List) {                                 // ліворуч назва й файл, праворуч версія, розмір і автор
+        const std::string top = joinDots({ active ? T("Грає") : "", in.version, in.stat });
+        const float half = cell.h * .17f, rw = std::min(360.f, float(std::max(textWidth(top, 15, Medium), textWidth(in.author, 14, Medium))));
+        const int lw = int(right - rw - 24 - x);
+        textMid(cardName(c), 18, Semi, x, in.file.empty() ? cy : cy - half, name, Left, lw);
+        textMid(in.file, 14, Medium, x, cy + half, sub, Left, lw);
+        textMid(top, 15, Medium, right, in.author.empty() ? cy : cy - half, withA(active ? INK : INK2, a), Right, 360);
+        textMid(in.author, 14, Medium, right, cy + half, sub, Right, 360);
+        return;
+    }
+    const std::string lines[] = { cardName(c), in.author, joinDots({ active ? T("Грає") : "", in.version, in.stat }), in.file };
+    const int n = int(std::count_if(std::begin(lines), std::end(lines), [](const auto& s) { return !s.empty(); }));
+    const float pitch = std::min(28.f, L::tile / 4);
+    float y = cy - pitch * (n - 1) / 2;
+    for (const auto& s : lines) {
+        if (s.empty()) continue;
+        const bool head = &s == lines;
+        textMid(s, head ? 17 : 14, head ? Semi : Medium, x, y, head ? name : sub, Left, int(right - x));
+        y += pitch;
+    }
 }
 
 std::string App::cardPressKey(int tab, int pos) const {
@@ -601,7 +645,15 @@ void App::drawLibRow(int tab, float dx, float a0, bool live, float dt) {
         const std::string& name = cardName(cardAt(tab, cur));
         const float maxW = 1280 - 2 * EDGE, tw = std::min(maxW, float(textWidth(name, 22, Medium)));
         const float cx = std::clamp(rc[cur].x + rc[cur].w / 2, EDGE + tw / 2, 1280 - EDGE - tw / 2);
-        text(name, 22, Medium, cx - tw / 2, bottom - big - 42 + (1 - libGrowA) * 4, withA(INK, a0 * libGrowA), Left, int(maxW));
+        const bool info = L::view == L::RowInfo;
+        text(name, 22, Medium, cx - tw / 2, bottom - big - (info ? 68 : 42) + (1 - libGrowA) * 4, withA(INK, a0 * libGrowA), Left, int(maxW));
+        if (info) {
+            const CardInfo in = cardInfo(cardAt(tab, cur));
+            const std::string s = joinDots({ in.version, in.author, in.file, in.stat });
+            const float iw = std::min(maxW, float(textWidth(s, 16, Medium)));
+            const float ix = std::clamp(rc[cur].x + rc[cur].w / 2, EDGE + iw / 2, 1280 - EDGE - iw / 2);
+            textMid(s, 16, Medium, ix - iw / 2, bottom - big - 26, withA(INK2, a0 * libGrowA), Left, int(maxW) + 1);
+        }
     }
     for (int i = 0; i < n; i++) {                             // сусіди за краєм екрана — наперед, щоб при гортанні вже були
         const Rect& r = rc[i];
@@ -618,7 +670,8 @@ void App::drawLibGrid(int tab, float dx, float alpha, bool live, float dt) {
     using L = LibraryScroll;
     useLayout(tab);                                              // у кожної вкладки може бути свій вигляд; живу малюють останньою
     const bool horiz = L::horizontal;
-    const float S = L::tile, viewTop = L::top, viewBot = L::bottom;
+    const bool cells = L::textCells();                           // значок і текст поруч: рамка, дотик і тло — на всю клітинку
+    const float S = L::tile, pad = L::pad, under = cells ? pad : 40, viewTop = L::top, viewBot = L::bottom;   // under — місце під плиткою
     const float a0 = alpha;
     if (a0 < .01f) return;
     const int n = countFor(tab);
@@ -653,7 +706,7 @@ void App::drawLibGrid(int tab, float dx, float alpha, bool live, float dt) {
     if (live) { libMarq += dt; libGrowA = approach(libGrowA, zone == ZLib ? 1.f : 0.f, dt, 12); }   // назва й тінь — лише поки фокус у сітці
     scissor(0, viewTop - 14, 1280, viewBot - viewTop + 14);
     for (int pos = 0; pos < n; pos++) {
-        const Rect mc = morphCard(tab, cardAt(tab, pos), L::cellX(pos), L::cellY(pos), S, dt);   // доїжджає при зміні порядку чи розкладки
+        const Rect mc = morphCard(tab, cardAt(tab, pos), L::cellX(pos) + pad, L::cellY(pos) + pad, S, dt);  // доїжджає при зміні порядку чи розкладки
         const float x = mc.x + dx - (horiz ? scroll : 0.f), y = mc.y - (horiz ? 0.f : scroll), cs = mc.w;
         if (horiz ? (x + cs < -60 || x > 1340) : (y + cs + 40 < viewTop - 20 || y > viewBot)) continue;
         const bool focused = live && pos == cur;
@@ -662,10 +715,20 @@ void App::drawLibGrid(int tab, float dx, float alpha, bool live, float dt) {
         float a = a0;
         if (horiz) a *= std::clamp((1280.f - tx) / 90.f, 0.f, 1.f) * std::clamp((tx + w) / 90.f, 0.f, 1.f);
         else {
-            const float vb = std::clamp((viewBot - ty) / (S + 40), 0.f, 1.f), vt = std::clamp((ty + S + 40 - viewTop) / (S + 40), 0.f, 1.f);
+            const float vb = std::clamp((viewBot - ty) / (S + under), 0.f, 1.f), vt = std::clamp((ty + S + under - viewTop) / (S + under), 0.f, 1.f);
             a *= vb * vb * vt * vt;
         }
         if (a < .01f) continue;
+        if (cells) {
+            const Rect cell{ x - pad, y - pad, L::cellW, cs + 2 * pad };
+            const bool ring = focused && zone == ZLib;
+            fillRound(cell.x, cell.y, cell.w, cell.h, R_S, withA(rgb(0x000000), a * (ring ? .5f : .3f)));   // темне тло: текст читається на будь-якому фоні
+            drawCard(tab, pos, tx, ty, w, a, false, focusKey, 0, dt);
+            drawCellText(cardAt(tab, pos), cell, a, ring);
+            if (ring) { focusRect = { tx, ty, w, w }; gameRing(cell.x, cell.y, cell.w, cell.h, R_S, a, focusKey, dt); }
+            if (live) hits.push_back({ cell, HLib, pos, cardAt(tab, pos).hb ? 1 : 0 });
+            continue;
+        }
         drawCard(tab, pos, tx, ty, w, a, focused && zone == ZLib, focusKey, focused ? .8f * libGrowA : 0.f, dt);   // вибрана — з тінню
         if (focused) drawLibName(cardName(cardAt(tab, pos)), cardLibName(tab, pos), tx + w / 2, ty + w + 24, std::max(w + 40, 200.f), true, a * libGrowA);
         if (live) hits.push_back({ { tx, ty, w, w }, HLib, pos, cardAt(tab, pos).hb ? 1 : 0 });

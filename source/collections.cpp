@@ -102,7 +102,19 @@ void App::setLook(int tab, int code) {
 // Вигляд вкладки — панель знизу: сітку над нею видно, і вона міняється одразу. Рядки: вмикач «Свій» (вимкнений —
 // вигляд із налаштувань), розкладка (1 · 2 · 3 ряди · сітка), плитки (малі · звичайні · великі), фон. ↑↓ — рядок, ←→ — значення.
 // Фон від вмикача не залежить: A — вибрати, X — знову як усюди.
-// opts — для дотику: 0 вмикач, 1–4 розкладка, 5–7 розмір, 8 фон, 9 фон як усюди.
+// opts — для дотику: OptOwn вмикач, з OptLayout розкладки (LAYOUTS), з OptSize три розміри, OptBg фон, OptBgReset фон як усюди.
+namespace {
+// Розкладка — код вигляду без розміру (див. LibraryScroll::configure): 100 — горизонтально, десятки — nRows
+struct Layout { const char* name; int code; };
+constexpr Layout LAYOUTS[] = { { "1 ряд", 110 }, { "2 ряди", 120 }, { "3 ряди", 130 }, { "Сітка", 10 },
+                               { "Список", 40 }, { "Деталі", 50 }, { "hbmenu", 140 } };
+constexpr int NLAYOUTS = int(std::size(LAYOUTS));
+enum : int { OptOwn, OptLayout, OptSize = OptLayout + NLAYOUTS, OptBg = OptSize + 3, OptBgReset };
+int layoutOf(int code) {
+    for (int k = 0; k < NLAYOUTS; k++) if (LAYOUTS[k].code == code / 10 * 10) return k;
+    return code >= 100 ? 0 : 3;                               // вертикальна сітка — з будь-якою кількістю рядків
+}
+}
 int App::lookCode(int tab) const {
     const int c = lookOf(tab);
     return c >= 0 ? c : (cfg.libHoriz ? 100 : 0) + cfg.libRows * 10 + cfg.libSize;
@@ -113,11 +125,8 @@ void App::tabLookMenu() {
     Modal m{ i18n::fmt("Вигляд вкладки «%s»", tabName(tab).c_str()), "", {} };
     m.lookSheet = true;
     m.opts.push_back({ "", "", false, [this, tab] { setLook(tab, lookOf(tab) >= 0 ? -1 : lookCode(tab)); lookRow = 0; } });
-    for (int k = 0; k < 4; k++)
-        m.opts.push_back({ "", "", false, [this, tab, k] {
-            const int size = lookCode(tab) % 10;
-            setLook(tab, (k < 3 ? 100 + (k + 1) * 10 : 10) + size); lookRow = 1;
-        } });
+    for (const auto& l : LAYOUTS)
+        m.opts.push_back({ "", "", false, [this, tab, code = l.code] { setLook(tab, code + lookCode(tab) % 10); lookRow = 1; } });
     for (int k = 0; k < 3; k++)
         m.opts.push_back({ "", "", false, [this, tab, k] { setLook(tab, lookCode(tab) / 10 * 10 + k); lookRow = 2; } });
     m.opts.push_back({ "", "", false, [this, tab] { closeModal(); refreshBgs(); openBgPicker(tab); bgDip = .8f; } });
@@ -136,19 +145,19 @@ void App::lookSheetPress(u64 k) {
     const int dir = (k & HidNpadButton_AnyRight) ? 1 : (k & HidNpadButton_AnyLeft) ? -1 : 0;
     if (lookRow == 0) { if (dir || (k & HidNpadButton_A)) { modal.opts[0].fn(); snd::play(snd::Decide); } return; }
     if (lookRow == 3) {
-        if (k & HidNpadButton_A) { snd::play(snd::Decide); const auto open = modal.opts[8].fn; open(); }   // копія: вікно закриється
-        else if ((k & HidNpadButton_X) && ownBg(tab)) { modal.opts[9].fn(); snd::play(snd::Decide); }
+        if (k & HidNpadButton_A) { snd::play(snd::Decide); const auto open = modal.opts[OptBg].fn; open(); }   // копія: вікно закриється
+        else if ((k & HidNpadButton_X) && ownBg(tab)) { modal.opts[OptBgReset].fn(); snd::play(snd::Decide); }
         return;
     }
     if (!dir) return;
     if (lookRow == 1) {
-        const int cur = c / 100 ? c / 10 % 10 - 1 : 3, next = cur + dir;
-        if (next < 0 || next > 3) { snd::play(snd::Limit); return; }
-        modal.opts[1 + next].fn();
+        const int next = layoutOf(c) + dir;
+        if (next < 0 || next >= NLAYOUTS) { snd::play(snd::Limit); return; }
+        modal.opts[OptLayout + next].fn();
     } else {
         const int next = c % 10 + dir;
         if (next < 0 || next > 2) { snd::play(snd::Limit); return; }
-        modal.opts[5 + next].fn();
+        modal.opts[OptSize + next].fn();
     }
     snd::play(snd::Decide);
 }
@@ -156,7 +165,7 @@ void App::lookSheetPress(u64 k) {
 void App::drawLookSheet(float a) {
     const int tab = libTab, c = lookCode(tab);
     const bool own = lookOf(tab) >= 0;
-    constexpr float W = 800, H = 270, X = (1280 - W) / 2, PAD = 32, SEG = 48, LBL = 148;
+    constexpr float W = 960, H = 270, X = (1280 - W) / 2, PAD = 32, SEG = 48, LBL = 148;
     const float y0 = 720 - H + 40 * (1 - a);
     fillRect(0, 0, 1280, 720, rgb(0x000000, Uint8(70 * a)));                   // сітку видно: лише легке затемнення
     hits.push_back({ { 0, 0, 1280, y0 }, HShade, 0, 0 });
@@ -174,7 +183,7 @@ void App::drawLookSheet(float a) {
     hits.push_back({ { tx - 70, ty - 10, 116, 48 }, HOpt, 0, 0 });
     if (lookRow == 0) shimmerStroke(1.f, tx - 7, ty - 7, 60, 42, [&] { nvgRoundedRect(vg, tx - 7 + FOCUS_W / 2, ty - 7 + FOCUS_W / 2, 60 - FOCUS_W, 42 - FOCUS_W, 21 - FOCUS_W / 2); });
     // ряди-сегменти
-    auto seg = [&](int row, float cy, const char* label, std::initializer_list<const char*> names, int sel, int first) {
+    auto seg = [&](int row, float cy, const char* label, const std::vector<const char*>& names, int sel, int first) {
         textMid(T(label), 17, Medium, X + PAD, cy, INK2);
         const float sx = X + PAD + LBL, sw = W - 2 * PAD - LBL, g = 6;
         const int n = int(names.size());
@@ -191,22 +200,24 @@ void App::drawLookSheet(float a) {
         if (lookRow == row) shimmerStroke(1.f, sx - 5, cy - SEG / 2 - 5, sw + 10, SEG + 10, [&] {
             nvgRoundedRect(vg, sx - 5 + FOCUS_W / 2, cy - SEG / 2 - 5 + FOCUS_W / 2, sw + 10 - FOCUS_W, SEG + 10 - FOCUS_W, SEG / 2 + 5 - FOCUS_W / 2); });
     };
-    seg(1, y0 + 100, "Розкладка", { "1 ряд", "2 ряди", "3 ряди", "Сітка" }, c / 100 ? c / 10 % 10 - 1 : 3, 1);
-    seg(2, y0 + 164, "Плитки", { "Малі", "Звичайні", "Великі" }, c % 10, 5);
+    std::vector<const char*> layouts;
+    for (const auto& l : LAYOUTS) layouts.push_back(l.name);
+    seg(1, y0 + 100, "Розкладка", layouts, layoutOf(c), OptLayout);
+    seg(2, y0 + 164, "Плитки", { "Малі", "Звичайні", "Великі" }, c % 10, OptSize);
     if (!bgs.empty()) {                                       // фон: мініатюра й назва; свій — з кнопкою повернути спільний
         const float cy = y0 + 228, sx = X + PAD + LBL, sw = W - 2 * PAD - LBL, g = 6, th = SEG - 2 * g, tw = th * 16 / 9;
         const bool mine = ownBg(tab) != nullptr;
         const std::string name = T(bgs[tabBg(tab)].name.c_str());
         textMid(T("Фон"), 17, Medium, X + PAD, cy, INK2);
         fillRound(sx, cy - SEG / 2, sw, SEG, SEG / 2, rgb(0x000000, 90));
-        hits.push_back({ { sx, cy - SEG / 2, sw, SEG }, HOpt, 8, 0 });
+        hits.push_back({ { sx, cy - SEG / 2, sw, SEG }, HOpt, OptBg, 0 });
         const float ix = sx + g + 8;
         if (lookThumb) imageFill(lookThumb, ix, cy - th / 2, tw, th, 8); else fillRound(ix, cy - th / 2, tw, th, 8, withA(rgb(0xffffff), .08f));
         const float nx = ix + tw + 14; float right = sx + sw - 18;
         if (mine) {
             const int lw = textWidth(T("Як усюди"), 15, Medium); float kw = 0, kx = right - lw - 8 - 26;
             textMid(T("Як усюди"), 15, Medium, right, cy, INK2, Right);
-            hits.push_back({ { kx - 10, cy - SEG / 2, right - kx + 28, SEG }, HOpt, 9, 0 });
+            hits.push_back({ { kx - 10, cy - SEG / 2, right - kx + 28, SEG }, HOpt, OptBgReset, 0 });
             right = kx - 12;
             keyGlyph("X", kx, cy - 13, false, kw);
             textMid(name, 16, Semi, nx, cy, INK, Left, int(right - nx));

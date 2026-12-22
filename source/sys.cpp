@@ -1093,9 +1093,16 @@ static bool readNro(const char* path, Nro& out) {
         memcpy(&iconOff, aset + 0x08, 8); memcpy(&iconSize, aset + 0x10, 8);
         memcpy(&nacpOff, aset + 0x18, 8); memcpy(&nacpSize, aset + 0x20, 8);
         if (nacpSize >= 0x3000) {                     // назва — з першого непорожнього мовного запису NACP (0x300 байт кожен)
-            static char nacp[0x3000];
-            if (fseek(f, long(size + nacpOff), SEEK_SET) == 0 && fread(nacp, 1, sizeof nacp, f) == sizeof nacp)
-                for (int l = 0; l < 16 && out.name.empty(); l++) out.name.assign(nacp + l * 0x300, strnlen(nacp + l * 0x300, 0x200));
+            constexpr size_t VER = offsetof(NacpStruct, display_version);
+            static char nacp[VER + 0x10];
+            const size_t got = fseek(f, long(size + nacpOff), SEEK_SET) == 0 ? fread(nacp, 1, std::min<u64>(nacpSize, sizeof nacp), f) : 0;
+            if (got >= 0x3000)
+                for (int l = 0; l < 16 && out.name.empty(); l++) {
+                    const char* e = nacp + l * 0x300;
+                    out.name.assign(e, strnlen(e, 0x200));
+                    if (!out.name.empty()) out.author.assign(e + 0x200, strnlen(e + 0x200, 0x100));
+                }
+            if (got == sizeof nacp) out.version.assign(nacp + VER, strnlen(nacp + VER, 0x10));
         }
         if (iconSize > 0 && iconSize < (256u << 10)) {
             out.iconJpg.resize(iconSize);
@@ -1158,7 +1165,7 @@ void startScanNros(const std::vector<Nro>& prev) {
     nroBusy = true;
     std::vector<Nro> old;
     old.reserve(prev.size());
-    for (const auto& p : prev) { Nro k; k.path = p.path; k.name = p.name; k.size = p.size; old.push_back(std::move(k)); }
+    for (const auto& p : prev) { Nro k; k.path = p.path; k.name = p.name; k.author = p.author; k.version = p.version; k.size = p.size; old.push_back(std::move(k)); }
     nroThread = std::thread([old = std::move(old)]() mutable {
         onCore(2);
         std::vector<Nro> out;

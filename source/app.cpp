@@ -746,7 +746,7 @@ void App::press(u64 k) {
         }
         if (k & (HidNpadButton_ZL | HidNpadButton_ZR)) {     // ZL / ZR — на екран назад / вперед (у вертикальній — на три ряди)
             using L = LibraryScroll;
-            const int jump = !L::horizontal ? L::columns * 3 : L::rows == 1 ? int((L::right - L::left) / L::step) : L::perPage();
+            const int jump = !L::horizontal ? L::columns * (L::view == L::List ? int((L::bottom - L::first) / L::step) : 3) : L::rows == 1 ? int((L::right - L::left) / L::step) : L::perPage();
             cur = std::clamp(cur + ((k & HidNpadButton_ZR) ? jump : -jump), 0, last);
         }
         syncSelection();

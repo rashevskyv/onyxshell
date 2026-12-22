@@ -62,6 +62,7 @@ static const char* const EN[][2] = {
     { "Додано в Усі ігри", "Added to All games" }, { "Прибрано з Усіх ігор", "Removed from All games" }, { "Додати homebrew…", "Add homebrew…" },
     { "Homebrew в «Усіх іграх»", "Homebrew in All games" }, { "Вигляд вкладки", "Tab layout" }, { "Перемістити вкладку", "Move tab" }, { "Перемістити", "Move" }, { "Вкладка", "Tab" }, { "Вигляд вкладки «%s»", "Layout of «%s»" }, { "Свій", "Custom" }, { "Розкладка", "Layout" }, { "Плитки", "Tiles" },
     { "1 ряд", "1 row" }, { "2 ряди", "2 rows" }, { "3 ряди", "3 rows" }, { "Сітка", "Grid" },
+    { "Список", "List" }, { "Деталі", "Details" }, { "%.1f МБ", "%.1f MB" }, { "%d год %d хв", "%d h %d min" }, { "%d хв", "%d min" },
     { "Прибрати з колекції", "Remove from collection" },
     { "Не вдалося зберегти колекції", "Could not save collections" },
     { "Додати ігри та Homebrew", "Add games and homebrew" },
