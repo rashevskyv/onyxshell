@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include <chrono>
+#include <string>
 
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64;
 typedef int8_t s8; typedef int16_t s16; typedef int32_t s32; typedef int64_t s64;
@@ -172,6 +173,19 @@ inline Result audctlGetTargetVolumeMax(s32* v) { *v = 15; return 0; }
 inline Result audctlGetTargetVolumeMin(s32* v) { *v = 0; return 0; }
 inline Result audctlSetTargetVolume(AudioTarget, s32 v) { host::vol = v / 15.f; return 0; }
 inline Result audctlIsTargetMute(bool* m, AudioTarget) { *m = false; return 0; }
+
+// ---------- системні шрифти: замість них — схожі шрифти Windows ----------
+enum PlServiceType { PlServiceType_User }; enum PlSharedFontType { PlSharedFontType_Standard };
+struct PlFontData { u32 type, offset, size; void* address; };
+inline Result plInitialize(PlServiceType) { return 0; }
+inline Result plGetSharedFontByType(PlFontData* d, PlSharedFontType t) {
+    static const char* const FILES[] = { "msgothic.ttc", "msyh.ttc", "msyh.ttc", "msyh.ttc", "malgun.ttf" };
+    FILE* f = fopen((std::string("C:/Windows/Fonts/") + FILES[t]).c_str(), "rb");
+    if (!f) return 1;
+    fseek(f, 0, SEEK_END); d->size = u32(ftell(f)); fseek(f, 0, SEEK_SET);
+    d->address = malloc(d->size); fread(d->address, 1, d->size, f); fclose(f);
+    return 0;
+}
 typedef struct { void* next; void* buffer; u64 buffer_size, data_size, data_offset; } AudioOutBuffer;
 inline Result audoutInitialize() { return 1; } inline void audoutExit() {}
 inline Result audoutStartAudioOut() { return 1; } inline Result audoutStopAudioOut() { return 1; }

@@ -117,7 +117,7 @@ void App::updateStatus() {
     if (R_SUCCEEDED(timeGetCurrentTime(TimeType_UserSystemClock, &ts))) {
         TimeCalendarTime cal; TimeCalendarAdditionalInfo info;
         if (R_SUCCEEDED(timeToCalendarTimeWithMyRule(ts, &cal, &info))) {
-            dateStr = dates::line(i18n::get() == i18n::En, info.wday, cal.month, cal.day);
+            dateStr = dates::line(i18n::tr, info.wday, cal.month, cal.day);
             char b[8]; snprintf(b, sizeof b, "%02d:%02d", cal.hour, cal.minute);
             clockStr = b; tzOffset = info.offset;
         }
@@ -1028,7 +1028,7 @@ void App::loadState() {
     applyLibraryLayout();
     mainTab = tabFromKey(cfg.mainTab); libTab = mainTab;
     sys::setAppRequest("");                                // меню стартує раз, з консоллю: запит homebrew міг лишитись лише від минулого ввімкнення
-    i18n::set(cfg.lang);
+    i18n::set(cfg.lang); cjkFonts(cfg.lang);
     users = sys::users();
     AccountUid last = sys::lastUser();
     for (int i = 0; i < int(users.size()); i++) if (accountUidIsValid(&last) && users[i].uid.uid[0] == last.uid[0] && users[i].uid.uid[1] == last.uid[1]) curUser = i;

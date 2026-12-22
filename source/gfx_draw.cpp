@@ -1,5 +1,7 @@
 // Малювання поверх NanoVG: текст, фігури, картинки. Сам графічний шар (deko3d) — gfx.cpp.
 #include "gfx_impl.hpp"
+#include "langs.hpp"
+#include <switch.h>
 #include <SDL_image.h>
 #include <unordered_map>
 #include <algorithm>
@@ -11,12 +13,29 @@
 namespace gfx {
 
 static int fonts[3] = { -1, -1, -1 };                  // Regular, Medium, Semi — шрифти NanoVG
+static int cjk[langs::CJK_N] = { -1, -1, -1, -1, -1 };     // системні, номер — PlSharedFontType
 
 bool loadFonts() {
     fonts[Regular] = nvgCreateFont(vg, "regular", NXS_RES "fonts/Onest-Regular.ttf");
     fonts[Medium]  = nvgCreateFont(vg, "medium",  NXS_RES "fonts/Onest-Medium.ttf");
     fonts[Semi]    = nvgCreateFont(vg, "semi",    NXS_RES "fonts/Onest-SemiBold.ttf");
+    // Ієрогліфів у Onest немає: їх беремо із системних шрифтів. Вони в спільній пам'яті системи, копії не робимо.
+    if (R_SUCCEEDED(plInitialize(PlServiceType_User)))
+        for (int i = 0; i < langs::CJK_N; i++) {
+            PlFontData d;
+            char n[8]; snprintf(n, sizeof n, "cjk%d", i);
+            if (R_SUCCEEDED(plGetSharedFontByType(&d, PlSharedFontType(i)))) cjk[i] = nvgCreateFontMem(vg, n, (unsigned char*)d.address, int(d.size), 0);
+        }
+    cjkFonts(0);
     return fonts[Regular] >= 0;
+}
+
+void cjkFonts(int lang) {
+    for (int f : fonts) {
+        if (f < 0) continue;
+        nvgResetFallbackFontsId(vg, f);                        // забуває й намальовані літери: у новій мові знак може бути з іншого шрифту
+        for (int k = 0; k < langs::CJK_N; k++) if (const int c = cjk[langs::cjkOrder(lang)[k]]; c >= 0) nvgAddFallbackFontId(vg, f, c);
+    }
 }
 
 // ---------- текст ----------
@@ -43,6 +62,48 @@ static std::string ellipsizeRaw(const std::string& s, int size, Weight w, int ma
         if (textWidth(cut(ends[mid - 1]), size, w) <= maxw) lo = mid; else hi = mid - 1;
     }
     return lo ? cut(ends[lo - 1]) : "…";
+}
+
+// Кінець шматка, який не можна розривати, починаючи з i: слово до пробілу або один японський чи китайський знак
+// разом із розділовим знаком після нього (рядок не починається з «。»). Корейська ділиться пробілами, як і решта.
+static size_t unitEnd(const std::string& s, size_t i) {
+    auto cpAt = [&](size_t p, size_t& next) {
+        const Uint8 c = Uint8(s[p]);
+        const int n = c < 0xC0 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+        next = std::min(p + n, s.size());
+        Uint32 v = c & (0xFF >> (n > 1 ? n + 1 : 0));
+        for (size_t k = p + 1; k < next; k++) v = v << 6 | (Uint8(s[k]) & 0x3F);
+        return v;
+    };
+    auto han = [](Uint32 c) { return (c >= 0x2E80 && c < 0xA000) || (c >= 0xFF00 && c < 0xFFF0); };
+    auto in = [](Uint32 c, const char32_t* set) { for (; *set; set++) if (c == *set) return true; return false; };
+    size_t next = i;
+    bool word = false, latin = true;                          // word — уже є що залишити на рядку; latin — слово ще триває
+    while (i < s.size() && s[i] != ' ') {
+        const Uint32 c = cpAt(i, next);
+        if (word && !in(c, U"、。，．：；！？）」』】》〉ー…") && (han(c) || !latin)) break;
+        word = !in(c, U"（「『【《〈");
+        if (han(c) && word) latin = false;
+        i = next;
+    }
+    return i;
+}
+
+std::vector<std::string> wrapText(const std::string& s, int size, Weight w, int maxw, int maxLines) {
+    std::vector<std::string> out;
+    size_t start = 0, end = 0;                                // рядок — s[start, end)
+    for (size_t b = 0; b < s.size();) {
+        if (s[b] == ' ') { b++; continue; }
+        const size_t e = unitEnd(s, b);
+        if (end > start && textWidth(s.substr(start, e - start), size, w) > maxw) {
+            if (maxLines && int(out.size()) == maxLines - 1) { out.push_back(ellipsize(s.substr(start), size, w, maxw)); return out; }
+            out.push_back(s.substr(start, end - start));
+            start = b;
+        } else if (end == 0) start = b;
+        end = b = e;
+    }
+    if (end > start) out.push_back(s.substr(start, end - start));
+    return out;
 }
 
 // Підписи з обмеженням ширини малюються щокадру: результат запам'ятовуємо (рядок, розмір, вага, ширина → що малювати),

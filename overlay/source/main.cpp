@@ -10,6 +10,7 @@
 #include "../../source/lock_card.hpp"
 #include "../../source/lock_bg.hpp"
 #include "../../source/ports.hpp"
+#include "../../source/langs.hpp"
 #include "../../source/logfile.hpp"
 #include <atomic>
 #include <cmath>
@@ -150,18 +151,8 @@ struct Spring {
     bool moving(float target) const { return std::fabs(x - target) > .002f || std::fabs(v) > .01f; }
 };
 
-// ---------- мова: та сама, що в onyxshell (config.ini, lang=0 — українська, 1 — English) ----------
-int g_lang = 0;
-void loadLang() {
-    g_lang = 0;
-    if (FILE* f = fopen("sdmc:/config/onyxshell/config.ini", "r")) {
-        char line[128];
-        while (fgets(line, sizeof line, f)) if (!strncmp(line, "lang=", 5)) g_lang = atoi(line + 5);
-        fclose(f);
-    }
-}
-const char* T(const char* uk) {
-    static const char* const EN[][2] = {
+// ---------- мова: та сама, що в onyxshell (config.ini, lang=… — номер у langs.hpp) ----------
+static const char* const EN[][2] = {
     { "Забути пристрій?  A — так · B — ні", "Forget device?  A yes · B no" },
     { "Знайти пристрій", "Find device" }, { "Зупинити пошук", "Stop scanning" }, { "Збережено", "Saved" },
     { "Увімкнути Bluetooth", "Turn on Bluetooth" }, { "Bluetooth недоступний", "Bluetooth unavailable" },
@@ -170,34 +161,38 @@ const char* T(const char* uk) {
     { "A — підключити · Y — забути", "A connect · Y forget" }, { "A — відключити", "A disconnect" }, { "A — підключити", "A connect" },
     { "Панель", "Panel" }, { "Музика", "Music" }, { "Плеєр недоступний", "Player unavailable" },
     { "Додай MP3 до /music", "Add MP3 files to /music" }, { "Пошук…", "Scanning…" },
-    { "Режим", "Mode" }, { "По порядку", "In order" }, { "Випадково", "Shuffle" },
-    { "Повтор треку", "Repeat track" }, { "Не вдалося відтворити MP3", "Could not play MP3 files" },
+ { "Не вдалося відтворити MP3", "Could not play MP3 files" },
     { " ГБ", " GB" },
     { "Автояскравість", "Auto-brightness" },
-    { "Вимкнено", "Off" },
-    { "Вільно на SD", "Free on SD" },
-    { "Головна", "Home" },
-    { "Гра працює", "Running" },
-    { "За датчиком світла", "Uses the light sensor" },
-    { "Звук і екран", "Sound & screen" },
-    { "Літак", "Airplane" },
-    { "Мережа", "Network" },
-    { "Не підключено", "Not connected" },
-    { "Продуктивність", "Performance" },
     { "Режим польоту", "Airplane mode" },
-    { "Сховати", "Hide" },
-    { "Сон", "Sleep" }, { "Закрити гру", "Close game" },
-    { "Налаштування", "Settings" }, { "Живлення", "Power" }, { "Автояскравість", "Auto-brightness" }, { "Режим польоту", "Airplane mode" },
     { "Перезавантажити", "Restart" }, { "Вимкнути", "Power off" },
-    { "Закрити гру?", "Close the game?" }, { "Ні", "No" }, { "Так", "Yes" }, { "Очистити все", "Clear all" }, { "ГБ", "GB" },
     { "Режим сну", "Sleep mode" }, { "Заряджено", "Charged" }, { "Заряджається", "Charging" }, { "Низький заряд", "Battery low" },
     { "Знімок збережено", "Screenshot saved" }, { "Знімок не вдався", "Screenshot failed" }, { "Відео збережено", "Video saved" }, { "Відео не вдалося", "Video failed" },
-    { "Температура", "Temperature" },
     { "Передача на Switch", "Sending to Switch" }, { "Передача на ПК", "Sending to PC" }, { "Оновлення оболонки", "Shell update" },
     { "Натисни тричі", "Press any button 3 times" }, { "Готово", "Done" }, { "Помилка", "Failed" }, { " МБ", " MB" },
-    };
-    if (g_lang != 1) return uk;
-    for (auto& e : EN) if (!strcmp(e[0], uk)) return e[1];
+    { "Неділя", "Sunday" }, { "Понеділок", "Monday" }, { "Вівторок", "Tuesday" }, { "Середа", "Wednesday" },
+    { "Четвер", "Thursday" }, { "П'ятниця", "Friday" }, { "Субота", "Saturday" }, { "січня", "January" },
+    { "лютого", "February" }, { "березня", "March" }, { "квітня", "April" }, { "травня", "May" },
+    { "червня", "June" }, { "липня", "July" }, { "серпня", "August" }, { "вересня", "September" },
+    { "жовтня", "October" }, { "листопада", "November" }, { "грудня", "December" }, { "{w}, {d} {m}", "{w}, {m} {d}" },
+};
+#include "i18n_data.inc"               // TR: решта мов, рядки в порядку EN (tools/i18n.py)
+static_assert(sizeof EN / sizeof *EN == TR_ROWS && sizeof TR / sizeof *TR == langs::COUNT - 2);
+static const char* g_text[TR_ROWS];       // рядки поточної мови
+
+void loadLang() {
+    int lang = 0;
+    if (FILE* f = fopen("sdmc:/config/onyxshell/config.ini", "r")) {
+        char line[128];
+        while (fgets(line, sizeof line, f)) if (!strncmp(line, "lang=", 5)) lang = atoi(line + 5);
+        fclose(f);
+    }
+    lang = langs::clamp(lang);
+    langs::load(lang, EN, TR, g_text, TR_ROWS);
+    gfx::setLang(lang);
+}
+const char* T(const char* uk) {
+    for (int i = 0; i < TR_ROWS; i++) if (!strcmp(EN[i][0], uk)) return g_text[i] ? g_text[i] : uk;
     return uk;
 }
 
@@ -1366,7 +1361,7 @@ void lockDraw(bool hintOnly = false) {
         if (okTime && R_SUCCEEDED(timeGetCurrentTime(TimeType_UserSystemClock, &now)) && R_SUCCEEDED(timeToCalendarTimeWithMyRule(now, &c, &ai))) {
             lk.clock = clockNow();
             text(lk.clock, 164, Semi, 60, gfx::centerOfTop(128, 164, Semi), INK);
-            text(dates::line(g_lang == 1, ai.wday, c.month, c.day), 28, Medium, 66, 344, INK2);
+            text(dates::line(T, ai.wday, c.month, c.day), 28, Medium, 66, 344, INK2);
         }
         if (lk.card) {
             constexpr int S = lockcard::S;

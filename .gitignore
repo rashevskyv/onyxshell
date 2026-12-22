@@ -27,3 +27,7 @@ __pycache__/
 overlay/preview/out/
 /.switch-ip
 /install/switch-ip.txt
+
+# переклади для збірки: створює tools/i18n.py
+/source/i18n_data.inc
+/overlay/source/i18n_data.inc

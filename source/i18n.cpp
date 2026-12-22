@@ -6,7 +6,7 @@
 
 namespace i18n {
 
-static int cur = Uk;
+static int cur = 0;
 
 // { український рядок, англійський }. Ключі мають збігатися з текстом у коді літера в літеру.
 static const char* const EN[][2] = {
@@ -73,7 +73,7 @@ static const char* const EN[][2] = {
     { "Час у грі", "Play time" },
     { "Вибрано", "Selected" },
     { "Грає", "Playing" }, { "Як усюди", "Same as everywhere" },
-    { "Перезапустити", "Restart" }, { "Оновлення · %d%%", "Update · %d%%" },
+ { "Оновлення · %d%%", "Update · %d%%" },
     { "Onyx Shell ще не встановлено як HOME-меню (немає atmosphere/contents/0100000000001000/exefs.nsp).", "Onyx Shell isn't installed as the HOME menu yet (atmosphere/contents/0100000000001000/exefs.nsp is missing)." },
     { "Усі ігри", "All games" }, { "Тут поки порожньо", "Nothing here yet" },
     { "Бібліотека", "Library" }, { "Головна вкладка", "Main tab" }, { "Прокрутка", "Scrolling" },
@@ -121,24 +121,18 @@ static const char* const EN[][2] = {
     { "1 хв", "1 min" }, { "3 хв", "3 min" }, { "5 хв", "5 min" }, { "10 хв", "10 min" }, { "30 хв", "30 min" }, { "Ніколи", "Never" },
     { "1 год", "1 hour" }, { "2 год", "2 hours" }, { "3 год", "3 hours" }, { "6 год", "6 hours" }, { "12 год", "12 hours" },
     // док
-    { "Альбом", "Album" }, { "Бібліотека", "Library" }, { "Контролери", "Controllers" }, { "Налаштування", "Settings" },
+    { "Альбом", "Album" }, { "Контролери", "Controllers" }, { "Налаштування", "Settings" },
     // статус і сповіщення
     { "Зарядку під'єднано · %d%%", "Charger connected · %d%%" }, { "Зарядку від'єднано", "Charger disconnected" },
     { "Низький заряд: %d%%. Під'єднай зарядку", "Low battery: %d%%. Connect the charger" },
     { "Контролер під'єднано", "Controller connected" }, { "Контролер від'єднано", "Controller disconnected" },
     { "SD-карту вийнято", "SD card removed" }, { "Консоль у доку", "Docked" }, { "Консоль знято з дока", "Undocked" },
-    { "Зараз стоїть оригінальне HOME-меню. Повернути Onyx Shell: Налаштування → HOME-меню",
-      "The original HOME menu is active. To bring back Onyx Shell: Settings → HOME menu" },
     // ігри
     { "гру", "the game" }, { "Гравець", "Player" },
     { "Закрити «%s»?", "Close “%s”?" },
-    { "Щоб запустити іншу гру, цю треба закрити. Незбережений прогрес буде втрачено.",
-      "To start another game, this one has to be closed. Unsaved progress will be lost." },
     { "Скасувати", "Cancel" }, { "Закрити", "Close" },
     { "Не вдалося запустити «%s»", "Couldn't start “%s”" },
     { "«%s» завершилась з помилкою", "“%s” closed with an error" },
-    { "Програму відкрито як аплет. Відкрий hbmenu через будь-яку гру з утриманням R — тоді ігри запускатимуться.",
-      "The app is running as an applet. Open hbmenu through any game while holding R, and games will start." },
     { "Зрозуміло", "Got it" },
     { "Продовжити", "Resume" }, { "Запустити", "Start" },
     { "Видалити", "Delete" }, { "Видалити «%s»?", "Delete “%s”?" },
@@ -149,18 +143,10 @@ static const char* const EN[][2] = {
     { "Хто грає?", "Who's playing?" },
     { "Профіль: %s", "Profile: %s" },
     // hbmenu і Альбом
-    { "Так налаштовано в Atmosphère: без утриманої %s Альбом відкриває hbmenu. Утримуй %s і відкрий Альбом ще раз.",
-      "Atmosphère is set up so that without holding %s the Album opens hbmenu. Hold %s and open the Album again." },
-    { "Так налаштовано в Atmosphère: hbmenu відкривається лише з утриманою %s. Утримуй %s і натисни Homebrew ще раз — інакше відкриється звичайний Альбом.",
-      "Atmosphère is set up to open hbmenu only while %s is held. Hold %s and press Homebrew again, otherwise the regular Album opens." },
     // швидкі налаштування
     { "Сповіщення", "Notifications" }, { "Сповіщень немає", "No notifications" },
     { "Прошивка", "Firmware" }, { "SD-карта", "SD card" }, { "Пам'ять консолі", "System memory" },
     // HOME-меню
-    { "Після перезавантаження запуститься стандартне HOME-меню з усіма системними налаштуваннями. Щоб повернути Onyx Shell, відкрий його з hbmenu (через Альбом) і вибери «Повернути Onyx Shell».",
-      "After a restart the standard HOME menu starts, with all system settings. To bring back Onyx Shell, open it from hbmenu (through the Album) and choose “Bring back Onyx Shell”." },
-    { "Після перезавантаження замість стандартного HOME-меню знову запуститься onyxshell.",
-      "After a restart Onyx Shell starts again instead of the standard HOME menu." },
     { "Перезавантажити консоль?", "Restart the console?" },
     { "Розмір екрана", "Screen size" }, { "Зменште, якщо краї зображення обрізано", "Lower it if the picture edges are cut off" },
     { "Узгоджувати живлення з ТВ", "Match TV power state" }, { "Телевізор вмикається разом із консоллю", "The TV turns on with the console" },
@@ -178,11 +164,7 @@ static const char* const EN[][2] = {
     { "Не вдалося змінити HOME-меню: файл на SD-карті недоступний", "Couldn't switch the HOME menu: the file on the SD card isn't accessible" },
     { "HOME-меню", "HOME menu" }, { "Після перезавантаження", "After restart" }, { "оригінальне меню", "original menu" },
     { "Перезавантажити в оригінальне меню", "Restart to the original menu" }, { "Повернути Onyx Shell", "Bring back Onyx Shell" },
-    { "У стандартному меню є всі системні налаштування, яких тут немає. Повернення — з hbmenu, теж із перезавантаженням.",
-      "The standard menu has every system setting missing here. Coming back is done from hbmenu, also with a restart." },
     { "Зараз вимкнено: після перезавантаження стартує стандартне меню.", "Currently off: the standard menu starts after a restart." },
-    { "Onyx Shell ще не встановлено як HOME-меню (немає atmosphere/contents/0100000000001000/exefs.nsp).",
-      "Onyx Shell isn't installed as the HOME menu yet (no atmosphere/contents/0100000000001000/exefs.nsp)." },
     // налаштування: оболонка
     { "Оболонка", "Shell" }, { "Мова оболонки", "Shell language" },
     { "Для розробників", "Developer options" }, { "Режим розробника", "Developer mode" },
@@ -212,7 +194,6 @@ static const char* const EN[][2] = {
     { "Меню, що відкривається довгим утриманням HOME", "The menu opened by holding HOME" },
     { "Останнє відкрите — першим", "Last opened goes first" }, { "Гра чи homebrew в «Усіх іграх», за будь-якого порядку", "A game or homebrew in “All games”, in any sort order" },
     { "Кнопка Kefir Hub", "Kefir Hub button" }, { "Кольоровий значок", "Color icon" }, { "Літера «К»", "Letter K" }, { "У нижньому рядку головного екрана", "In the bottom row of the home screen" },
-    { "Українська замість російської", "Ukrainian in place of Russian" }, { "Українська замість англійської", "Ukrainian in place of English" },
     { "Запущена програма", "Running app" }, { "Велика плитка", "Large tile" }, { "Значок біля профілю", "Icon next to the profile" },
     { "Плитка стоїть першою в «Усіх іграх»", "The tile comes first in All games" },
     { "Вібрація при навігації", "Vibration on navigation" }, { "Звуки інтерфейсу", "Interface sounds" },
@@ -233,8 +214,6 @@ static const char* const EN[][2] = {
     { "Сон", "Sleep" }, { "Автосон у руках", "Auto-sleep in handheld" }, { "Автосон на телевізорі", "Auto-sleep on TV" },
     { "Засинати під час відео", "Sleep while playing video" }, { "Прокидатися, коли під'єднано живлення", "Wake when power is connected" },
     { "Система", "System" },
-    { "Мова — для ігор і системних вікон, діє після перезавантаження. Мова самої оболонки — у розділі «Оболонка».",
-      "Language is for games and system windows and applies after a restart. The shell's own language is under “Shell”." },
     { "Ім'я консолі", "Console name" }, { "Ім'я консолі: %s", "Console name: %s" }, { "Мова", "Language" }, { "Мова системи", "System language" },
     { "Японська", "Japanese" }, { "Англійська (США)", "English (US)" }, { "Французька", "French" }, { "Німецька", "German" },
     { "Італійська", "Italian" }, { "Іспанська", "Spanish" }, { "Китайська (спрощена)", "Chinese (Simplified)" }, { "Корейська", "Korean" },
@@ -255,36 +234,52 @@ static const char* const EN[][2] = {
     { "Видалити програму", "Delete app" }, { "Інші файли залишаться на SD-карті.", "Other files will stay on the SD card." },
     { "Закрити гру?", "Close the game?" }, { "Видалити гру", "Delete game" },
     { "Щоб грати знову, її доведеться встановити заново.", "To play again, you'll have to reinstall it." },
-    { "Утримуй %s", "Hold %s" }, { "і натисни значок ще раз, щоб відкрити hbmenu.", "and press the icon again to open hbmenu." },
+    { "Утримуй %s", "Hold %s" },
     { "і відкрий Альбом ще раз: без %s він відкриває hbmenu.", "and open the Album again: without %s it opens hbmenu." },
     { "Щоб повернути Onyx Shell, відкрий у hbmenu програму Onyx Shell і натисни A.", "To bring Onyx Shell back, open the Onyx Shell app in hbmenu and press A." }, { "Запущену гру буде закрито.", "The running game will be closed." },
     { "У Hekate знову вибери Atmosphère.", "In Hekate, choose Atmosphère again." },
     // швидкі налаштування, живлення, дрібне (раніше лишалися українською)
     { "Підключено", "Connected" },
-    { "Вимкнення…", "Shutting down…" }, { "Перезавантаження…", "Restarting…" },
+    { "Вимкнення…", "Shutting down…" },
     { "Не вдалося записати запит на SD-карту", "Couldn't write the request to the SD card" },
     { "Додати", "Add" }, { "Пропускати вибір користувача", "Skip user selection" },
     // бібліотека
     { "Як аплет", "As applet" }, { "Onyx Box недоступний. Виберіть «Як аплет».", "Onyx Box unavailable. Choose As applet." },
+    // дата словами (dates.hpp)
+    { "Неділя", "Sunday" }, { "Понеділок", "Monday" }, { "Вівторок", "Tuesday" }, { "Середа", "Wednesday" },
+    { "Четвер", "Thursday" }, { "П'ятниця", "Friday" }, { "Субота", "Saturday" }, { "січня", "January" },
+    { "лютого", "February" }, { "березня", "March" }, { "квітня", "April" }, { "травня", "May" },
+    { "червня", "June" }, { "липня", "July" }, { "серпня", "August" }, { "вересня", "September" },
+    { "жовтня", "October" }, { "листопада", "November" }, { "грудня", "December" }, { "{w}, {d} {m}", "{w}, {m} {d}" },
 };
 
-static const std::unordered_map<std::string_view, const char*>& table() {
-    static std::unordered_map<std::string_view, const char*> m = [] {
-        std::unordered_map<std::string_view, const char*> t;
-        for (auto& e : EN) t.emplace(e[0], e[1]);
+#include "i18n_data.inc"                                 // TR: решта мов, рядки в порядку EN (tools/i18n.py)
+constexpr int ROWS = sizeof EN / sizeof *EN;
+static_assert(ROWS == TR_ROWS, "tools/i18n.py прочитав не всі рядки таблиці EN");
+static_assert(sizeof TR / sizeof *TR == langs::COUNT - 2, "langs.hpp і i18n_data.inc розійшлися");
+static const char* text[ROWS];                          // рядки поточної мови
+
+static const std::unordered_map<std::string_view, int>& table() {
+    static const std::unordered_map<std::string_view, int> m = [] {
+        std::unordered_map<std::string_view, int> t;
+        for (int i = 0; i < ROWS; i++) t.emplace(EN[i][0], i);
         return t;
     }();
     return m;
 }
 
-void set(int lang) { cur = (lang >= 0 && lang < Count) ? lang : Uk; }
+void set(int lang) {
+    lang = langs::clamp(lang);
+    langs::load(lang, EN, TR, text, ROWS);
+    cur = lang;
+}
 int get() { return cur; }
 
 const char* tr(const char* uk) {
-    if (cur == Uk || !uk) return uk;
+    if (cur == 0 || !uk) return uk;
     auto& t = table();
     auto it = t.find(uk);
-    return it == t.end() ? uk : it->second;
+    return it == t.end() ? uk : text[it->second];
 }
 
 std::string fmt(const char* uk, ...) {
@@ -295,6 +290,6 @@ std::string fmt(const char* uk, ...) {
     return buf;
 }
 
-const char* name(int lang) { return lang == En ? "English" : "Українська"; }
+const char* name(int lang) { return langs::ALL[langs::clamp(lang)].name; }
 
 } // namespace i18n

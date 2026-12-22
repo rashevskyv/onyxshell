@@ -1,5 +1,6 @@
 #include "gfx.hpp"
 #include "../../source/lock_bg.hpp"
+#include "../../source/langs.hpp"
 #include <cmath>
 #include <cstring>
 #include <cstdlib>
@@ -34,6 +35,27 @@ stbtt_fontinfo g_font[2];
 float g_ascent[2], g_descent[2];
 struct Glyph { int w = 0, h = 0, ox = 0, oy = 0; float adv = 0; std::vector<u8> bm; };
 std::unordered_map<u64, Glyph> g_glyphs;
+
+// Ієрогліфів у Onest немає: їх беремо із системних шрифтів. Вони в спільній пам'яті системи (наша купа ціла),
+// а відкриваємо їх лише тоді, коли трапився перший такий знак.
+int g_lang = 0;
+stbtt_fontinfo g_cjk[langs::CJK_N];
+bool g_cjkOk[langs::CJK_N], g_cjkTried = false;
+const stbtt_fontinfo& fontFor(u32 cp, int f) {
+    if (cp < 0x1100 || stbtt_FindGlyphIndex(&g_font[f], cp)) return g_font[f];
+    if (!g_cjkTried) {
+        g_cjkTried = true;
+        if (R_SUCCEEDED(plInitialize(PlServiceType_User)))
+            for (int i = 0; i < langs::CJK_N; i++) {
+                PlFontData d;
+                if (R_FAILED(plGetSharedFontByType(&d, PlSharedFontType(i)))) continue;
+                const u8* p = (const u8*)d.address;
+                g_cjkOk[i] = stbtt_InitFont(&g_cjk[i], p, stbtt_GetFontOffsetForIndex(p, 0));
+            }
+    }
+    for (int k = 0; k < langs::CJK_N; k++) { const int i = langs::cjkOrder(g_lang)[k]; if (g_cjkOk[i] && stbtt_FindGlyphIndex(&g_cjk[i], cp)) return g_cjk[i]; }
+    return g_font[f];
+}
 
 inline void blend(int x, int y, Col c, float cov) {
     if (x < 0 || y < 0 || x >= W || y >= H || cov <= 0.f) return;
@@ -70,14 +92,15 @@ const Glyph& glyph(u32 cp, int size, int f) {
     if (it != g_glyphs.end()) return it->second;
     if (g_glyphs.size()>=1024) g_glyphs.clear();
     Glyph g;
-    const float sc = stbtt_ScaleForMappingEmToPixels(&g_font[f], float(size));
+    const stbtt_fontinfo& font = fontFor(cp, f);
+    const float sc = stbtt_ScaleForMappingEmToPixels(&font, float(size));
     int adv, lsb, x0, y0, x1, y1;
-    stbtt_GetCodepointHMetrics(&g_font[f], cp, &adv, &lsb);
-    stbtt_GetCodepointBitmapBox(&g_font[f], cp, sc, sc, &x0, &y0, &x1, &y1);
+    stbtt_GetCodepointHMetrics(&font, cp, &adv, &lsb);
+    stbtt_GetCodepointBitmapBox(&font, cp, sc, sc, &x0, &y0, &x1, &y1);
     g.adv = adv * sc; g.ox = x0; g.oy = y0; g.w = x1 - x0; g.h = y1 - y0;
     if (g.w > 0 && g.h > 0) {
         g.bm.resize(g.w * g.h);
-        stbtt_MakeCodepointBitmap(&g_font[f], g.bm.data(), g.w, g.h, g.w, sc, sc, cp);
+        stbtt_MakeCodepointBitmap(&font, g.bm.data(), g.w, g.h, g.w, sc, sc, cp);
     }
     return g_glyphs.emplace(key, std::move(g)).first->second;
 }
@@ -716,6 +739,8 @@ void text(const std::string& s, int size, Font f, float x, float cy, Col c, Alig
         px += g.adv;
     }
 }
+
+void setLang(int lang) { if (lang != g_lang) { g_lang = lang; g_glyphs.clear(); } }
 
 float centerOfTop(float y, int size, Font f) {
     const float base = y + g_ascent[f] / (g_ascent[f] - g_descent[f]) * size;

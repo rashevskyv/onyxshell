@@ -64,7 +64,7 @@ void App::buildSettings() {
         SetSection s{ T("Оболонка"), "", {}, icons::Joycons };
         std::vector<std::string> langs; for (int k = 0; k < i18n::Count; k++) langs.push_back(i18n::name(k));
         s.items.push_back(choice(T("Мова оболонки"), i18n::name(cfg.lang), [this](int d) {
-            cfg.lang = (cfg.lang + d + i18n::Count) % i18n::Count; i18n::set(cfg.lang); markDirty(); }, langs, cfg.lang));
+            cfg.lang = (langs::clamp(cfg.lang) + d + i18n::Count) % i18n::Count; i18n::set(cfg.lang); cjkFonts(cfg.lang); markDirty(); }, langs, cfg.lang));
         int pos = 0;
         for (int k = 0; k < ACCENT_N; k++) if (ACCENT_ORDER[k] == cfg.accent) pos = k;
         std::vector<std::string> acc; for (int k = 0; k < ACCENT_N; k++) acc.push_back(T(ACCENT_NAMES[ACCENT_ORDER[k]]));
@@ -461,19 +461,7 @@ void App::drawSettings(float dt) {
     const int subW = int(RW * .66f);
     auto subLines = [&](SetItem& it) -> const std::vector<std::string>& {
         if (!it.subWrap.empty() || it.sub.empty()) return it.subWrap;
-        std::string cur, word;
-        auto flush = [&] {
-            if (word.empty()) return;
-            const std::string t = cur.empty() ? word : cur + " " + word;
-            if (!cur.empty() && textWidth(t, 14, Regular) > subW) { it.subWrap.push_back(cur); cur = word; } else cur = t;
-            word.clear();
-        };
-        for (char c : it.sub) { if (c == ' ') flush(); else word += c; }
-        flush(); if (!cur.empty()) it.subWrap.push_back(cur);
-        if (it.subWrap.size() > 2) {                           // третій і далі — у другий рядок, його обріже трикрапка
-            for (size_t k = 2; k < it.subWrap.size(); k++) it.subWrap[1] += " " + it.subWrap[k];
-            it.subWrap.resize(2);
-        }
+        it.subWrap = wrapText(it.sub, 14, Regular, subW, 2);
         return it.subWrap;
     };
     auto rowH = [&](SetItem& it) { return it.sub.empty() ? 64.f : subLines(it).size() > 1 ? 98.f : 80.f; };
@@ -584,16 +572,7 @@ void App::drawSettings(float dt) {
         // примітка під пунктами (лише де справді потрібна), з перенесенням по словах
         // рядки примітки рахуються один раз на текст (а не щокадру з виміром кожного слова)
         if (noteKey != sec.note) {
-            noteKey = sec.note; noteLines.clear();
-            std::string cur, word;
-            auto flush = [&] {
-                std::string t = cur.empty() ? word : cur + " " + word;
-                if (textWidth(t, 14, Regular) > int(RW - 36) && !cur.empty()) { noteLines.push_back(cur); cur = word; }
-                else cur = t;
-                word.clear();
-            };
-            for (char c : sec.note) { if (c == ' ') flush(); else word += c; }
-            flush(); if (!cur.empty()) noteLines.push_back(cur);
+            noteKey = sec.note; noteLines = wrapText(sec.note, 14, Regular, int(RW - 36));
         }
         float ny = TOP - setScroll + slide + acc - CARD_GAP + 16;
         for (auto& l : noteLines) { text(l, 14, Regular, RX + 18, ny, INK3); ny += 21; }

@@ -49,6 +49,8 @@ void beginFrame();
 
     int  textWidth(const std::string& s, int size, Weight w);
     void text(const std::string& s, int size, Weight w, float x, float y, Color c, Align a = Left, int maxw = 0);
+    void cjkFonts(int lang);                      // порядок системних шрифтів з ієрогліфами — під мову оболонки
+    std::vector<std::string> wrapText(const std::string& s, int size, Weight w, int maxw, int maxLines = 0);   // перенос по словах, а японською й китайською — між знаками
     std::string ellipsize(const std::string& s, int size, Weight w, int maxw);
     void textMid(const std::string& s, int size, Weight w, float x, float cy, Color c, Align a = Left, int maxw = 0);   // cy — центр рядка
     void textCentered(const std::string& s, int size, Weight w, float cx, float cy, Color c);   // точно по центру видимих літер

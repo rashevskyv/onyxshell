@@ -1,9 +1,10 @@
 #pragma once
 #include <string>
+#include "langs.hpp"
 
 // Мова інтерфейсу. Ключ — сам український рядок: T("Назад") повертає його переклад для вибраної мови.
 namespace i18n {
-    enum Lang { Uk = 0, En = 1, Count = 2 };
+    constexpr int Count = langs::COUNT;
     void set(int lang);
     int  get();
     const char* tr(const char* uk);                       // невідомий рядок повертається як є

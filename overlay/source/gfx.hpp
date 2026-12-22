@@ -48,6 +48,7 @@ void tri(float x1, float y1, float x2, float y2, float x3, float y3, Col c);
 void image(const u8* rgba, int sw, int sh, float x, float y, float w, float h, float r, float a = 1.f, float sx = 1.f);
 
 enum Font { Medium, Semi };
+void setLang(int lang);               // порядок системних шрифтів з ієрогліфами — під мову оболонки
 enum Align { Left, Center, Right };
 float textWidth(const std::string& s, int size, Font f = Medium);
 void text(const std::string& s, int size, Font f, float x, float cy, Col c, Align a = Left, float maxw = 0);   // cy — центр рядка

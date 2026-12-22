@@ -69,24 +69,8 @@ Modal App::gameModal(const Tile* t, const std::string& title) {
 // Вікно гри як на Switch 2: обкладинка ліворуч, назва й текст праворуч, дві кнопки на всю ширину знизу.
 void App::drawGameCard(float a) {
     const float W = 640, PAD = 36, S = 150, GAP = 32, BAR = 76, TX = PAD + S + GAP, TW = W - TX - PAD;
-    auto wrap = [&](const std::string& str, int size, Weight wt, float maxw, int maxLines) {
-        std::vector<std::string> out; std::string cur, word;
-        auto flush = [&] {
-            std::string t = cur.empty() ? word : cur + " " + word;
-            if (textWidth(t, size, wt) > int(maxw) && !cur.empty()) { out.push_back(cur); cur = word; } else cur = t;
-            word.clear();
-        };
-        for (char c : str) { if (c == ' ') flush(); else word += c; }
-        flush(); if (!cur.empty()) out.push_back(cur);
-        if (int(out.size()) > maxLines) {                       // задовгі назви — три рядки, останній з трикрапкою
-            std::string last = out[maxLines - 1];
-            for (int k = maxLines; k < int(out.size()); k++) last += " " + out[k];
-            out.resize(maxLines); out.back() = ellipsize(last, size, wt, int(maxw));
-        }
-        return out;
-    };
-    const auto titleL = wrap(modal.title, 24, Semi, TW, 3);
-    const auto subL = modal.sub.empty() ? std::vector<std::string>{} : wrap(modal.sub, 17, Regular, TW, 3);
+    const auto titleL = wrapText(modal.title, 24, Semi, int(TW), 3);
+    const auto subL = modal.sub.empty() ? std::vector<std::string>{} : wrapText(modal.sub, 17, Regular, int(TW), 3);
     const float textH = titleL.size() * 30 + (subL.empty() ? 0 : 10 + subL.size() * 23);
     const float bodyH = std::max(S, textH) + 2 * PAD, H = bodyH + BAR;
 
@@ -177,20 +161,8 @@ void App::drawModal() {
     fillRect(0, 0, 1280, 720, rgb(0x000000, Uint8(190 * a)));
     hits.push_back({ { 0, 0, 1280, 720 }, HShade, 0, 0 });
 
-    // перенос по словах
-    auto wrap = [&](const std::string& str, int size, Weight wt, float maxw) {
-        std::vector<std::string> out; std::string cur, word;
-        auto flush = [&] {
-            std::string t = cur.empty() ? word : cur + " " + word;
-            if (textWidth(t, size, wt) > int(maxw) && !cur.empty()) { out.push_back(cur); cur = word; } else cur = t;
-            word.clear();
-        };
-        for (char c : str) { if (c == ' ') flush(); else word += c; }
-        flush(); if (!cur.empty()) out.push_back(cur);
-        return out;
-    };
-    const auto titleL = wrap(modal.title, 24, Semi, IW);
-    const auto subL = modal.sub.empty() ? std::vector<std::string>{} : wrap(modal.sub, 15, Regular, IW - 20);
+    const auto titleL = wrapText(modal.title, 24, Semi, int(IW));
+    const auto subL = modal.sub.empty() ? std::vector<std::string>{} : wrapText(modal.sub, 15, Regular, int(IW - 20));
     const bool hasCover = bool(modal.icon) || modal.hasGlow, two = bool(modal.cover2);
     const bool hasAvatar = bool(modal.avatar) || !modal.letter.empty();
     const float topH = two ? 120 : hasCover ? (modal.pair ? 120 : 88) : hasAvatar ? 88 : modal.badge != MINone ? 72 : 0;

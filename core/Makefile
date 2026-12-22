@@ -26,6 +26,8 @@ LIBS	:=	-lSDL2_image -lpng16 -ljpeg -lturbojpeg -lwebpdemux -lwebp -lSDL2 -ldeko
 CXXFLAGS	:=	$(CFLAGS) -std=gnu++20 -fno-rtti -fno-exceptions
 LIBDIRS	:=	$(PORTLIBS) $(LIBNX)
 
+FWD_PYTHON ?= $(firstword $(shell command -v python3 python py 2>/dev/null) $(wildcard /c/Users/*/AppData/Local/Programs/Python/Python3*/python.exe))
+
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 export OUTPUT	:=	$(CURDIR)/$(TARGET)
 export TOPDIR	:=	$(CURDIR)
@@ -44,6 +46,7 @@ export APP_JSON	:=	$(TOPDIR)/$(CONFIG_JSON)
 all: $(BUILD)
 $(BUILD):
 	@[ -d $@ ] || mkdir -p $@
+	@"$(FWD_PYTHON)" ../tools/i18n.py
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 clean:
 	@rm -fr $(BUILD) $(TARGET).nsp $(TARGET).nso $(TARGET).npdm $(TARGET).elf

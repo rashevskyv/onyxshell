@@ -74,6 +74,7 @@ int main(int argc, char** argv) {
         host::iconJpg = (unsigned char*)malloc(host::iconSize); fread(host::iconJpg, 1, host::iconSize, f); fclose(f);
     }
     __appInit();                                                             // служби (заглушки) — як на консолі
+    if (const char* l = getenv("ONYX_LANG")) { const int n = atoi(l); langs::load(n, EN, TR, g_text, TR_ROWS); gfx::setLang(n); }   // номер мови з langs.hpp
     if (!gfx::init()) { fprintf(stderr, "gfx init failed\n"); return 1; }
     printf("gfx: %s%s\n", gfx::g_why, gfx::g_fullLayer ? " (applet layer)" : "");
     ACCENT = rgb(0x6b9bff);
