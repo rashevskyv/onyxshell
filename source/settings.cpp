@@ -123,22 +123,28 @@ void App::buildSettings() {
         s.items.push_back(choice(T("Головна вкладка"), tabName(mainTab), [this](int d) {
             mainTab = tabOrder[(tabPos(mainTab) + d + tabCount() * 4) % tabCount()]; cfg.mainTab = tabKey(mainTab); markDirty(); }, tabs, tabPos(mainTab)));
         endCard(s);
-        const auto relayout = [this] { markDirty(); applyLibraryLayout(); };
-        s.items.push_back(choice(T("Прокрутка"), cfg.libHoriz ? T("Горизонтальна") : T("Вертикальна"), [this, relayout](int d) {
-            if (d % 2) { cfg.libHoriz = !cfg.libHoriz; relayout(); } }, { T("Вертикальна"), T("Горизонтальна") }, cfg.libHoriz ? 1 : 0));
-        endCard(s);
-        if (cfg.libHoriz)
-            s.items.push_back(choice(T("Рядки"), std::to_string(cfg.libRows), [this, relayout](int d) {
-                cfg.libRows = (cfg.libRows - 1 + d + 3) % 3 + 1; relayout(); }, { "1", "2", "3" }, cfg.libRows - 1));
-        if (cfg.libHoriz) endCard(s);
+        // ті самі розкладки й розміри, що в панелі «Вигляд вкладки» на головному екрані
+        using L = LibraryScroll;
+        std::vector<std::string> layouts; for (const auto& l : L::LAYOUTS) layouts.push_back(T(l.name));
+        const int lay = L::layoutOf(sharedLook());
+        s.items.push_back(choice(T("Розкладка"), layouts[lay], [this, lay](int d) {
+            setSharedLook(L::LAYOUTS[((lay + d) % L::NLAYOUTS + L::NLAYOUTS) % L::NLAYOUTS].code + cfg.libSize); }, layouts, lay,
+            T("Те саме, що «Вигляд вкладки» на головному екрані")));
         const char* sizes[3] = { T("Малі"), T("Звичайні"), T("Великі") };
-        s.items.push_back(choice(T("Розмір плиток"), sizes[cfg.libSize], [this, relayout](int d) {
-            cfg.libSize = (cfg.libSize + d + 3) % 3; relayout(); }, { sizes[0], sizes[1], sizes[2] }, cfg.libSize));
+        s.items.push_back(choice(T("Розмір плиток"), sizes[cfg.libSize], [this](int d) {
+            setSharedLook(sharedLook() / 10 * 10 + (cfg.libSize + d + 3) % 3); }, { sizes[0], sizes[1], sizes[2] }, cfg.libSize));
+        std::string ownTabs;                                  // вкладки зі своїм виглядом спільного не слухають — кажемо, які саме
+        for (const int t : tabOrder) if (lookOf(t) >= 0) ownTabs += (ownTabs.empty() ? "" : ", ") + tabName(t);
+        if (!ownTabs.empty()) {
+            s.items.push_back(action(T("Спільний вигляд для всіх вкладок"), ownTabs, [this](int) { cfg.looks.clear(); markDirty(); applyLibraryLayout(); }));
+            s.items.back().sub = T("Ці вкладки мають свій вигляд; A — прибрати його");
+        }
         endCard(s);
         const std::vector<std::string> playing{ T("Велика плитка"), T("Значок біля профілю") };
         s.items.push_back(choice(T("Запущена програма"), playing[cfg.playingTile ? 0 : 1], [this](int d) {
             if (d % 2) { cfg.playingTile = !cfg.playingTile; markDirty(); refreshCollections(); } }, playing, cfg.playingTile ? 0 : 1,
             T("Плитка стоїть першою в «Усіх іграх»")));
+        s.items.push_back(toggle(T("Напис «Грає» на значку гри"), cfg.playingLabel, [this](int) { cfg.playingLabel = !cfg.playingLabel; markDirty(); }));
         s.items.push_back(toggle(T("Останнє відкрите — першим"), cfg.lastFirst, [this](int) { cfg.lastFirst = !cfg.lastFirst; markDirty(); refreshCollections(); }));
         s.items.back().sub = T("Гра чи homebrew в «Усіх іграх», за будь-якого порядку");
         if (kefir) {

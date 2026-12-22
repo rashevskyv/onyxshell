@@ -579,6 +579,9 @@ private:
     int lookOf(int tab) const;                            // свій вигляд вкладки (код з cfg.looks) чи -1
     void useLayout(int tab);                              // геометрія сітки під вкладку: свій вигляд чи з налаштувань
     void setLook(int tab, int code);                      // -1 — як у налаштуваннях
+    int sharedLook() const;                               // спільний вигляд: налаштування → «Бібліотека»
+    void setSharedLook(int code);
+    void changeLook(int tab, int code);                   // свій вигляд вкладки, якщо він є, інакше спільний
     void tabLookMenu();                                   // − → «Вигляд вкладки»: панель знизу
     int lookCode(int tab) const;                          // чинний код вигляду вкладки (свій чи з налаштувань)
     void lookSheetPress(u64 k);

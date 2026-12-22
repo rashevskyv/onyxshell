@@ -99,25 +99,32 @@ void App::setLook(int tab, int code) {
     useLayout(libTab);
 }
 
-// Вигляд вкладки — панель знизу: сітку над нею видно, і вона міняється одразу. Рядки: вмикач «Свій» (вимкнений —
-// вигляд із налаштувань), розкладка (1 · 2 · 3 ряди · сітка), плитки (малі · звичайні · великі), фон. ↑↓ — рядок, ←→ — значення.
+// Спільний вигляд (він же в налаштуваннях) — для всіх вкладок без свого
+void App::setSharedLook(int code) {
+    cfg.libHoriz = code >= 100; cfg.libRows = code / 10 % 10; cfg.libSize = code % 10;
+    markDirty();
+    applyLibraryLayout();
+}
+
+// Зміна з панелі: у вкладки зі своїм виглядом — її, інакше — спільний
+void App::changeLook(int tab, int code) {
+    if (lookOf(tab) >= 0) setLook(tab, code); else setSharedLook(code);
+}
+
+// Вигляд вкладки — панель знизу: сітку над нею видно, і вона міняється одразу. Рядки: вмикач «Лише для цієї вкладки» (вимкнений —
+// міняється спільний вигляд, той самий, що в налаштуваннях), розкладка, розмір плиток, фон. ↑↓ — рядок, ←→ — значення.
 // Фон від вмикача не залежить: A — вибрати, X — знову як усюди.
 // opts — для дотику: OptOwn вмикач, з OptLayout розкладки (LAYOUTS), з OptSize три розміри, OptBg фон, OptBgReset фон як усюди.
 namespace {
-// Розкладка — код вигляду без розміру (див. LibraryScroll::configure): 100 — горизонтально, десятки — nRows
-struct Layout { const char* name; int code; };
-constexpr Layout LAYOUTS[] = { { "1 ряд", 110 }, { "2 ряди", 120 }, { "3 ряди", 130 }, { "Сітка", 10 },
-                               { "Список", 40 }, { "Деталі", 50 } };
-constexpr int NLAYOUTS = int(std::size(LAYOUTS));
+constexpr auto& LAYOUTS = LibraryScroll::LAYOUTS;
+constexpr int NLAYOUTS = LibraryScroll::NLAYOUTS;
 enum : int { OptOwn, OptLayout, OptSize = OptLayout + NLAYOUTS, OptBg = OptSize + 3, OptBgReset };
-int layoutOf(int code) {
-    for (int k = 0; k < NLAYOUTS; k++) if (LAYOUTS[k].code == code / 10 * 10) return k;
-    return code >= 100 ? 0 : 3;                               // вертикальна сітка — з будь-якою кількістю рядків
+int layoutOf(int code) { return LibraryScroll::layoutOf(code); }
 }
-}
+int App::sharedLook() const { return (cfg.libHoriz ? 100 : 0) + cfg.libRows * 10 + cfg.libSize; }
 int App::lookCode(int tab) const {
     const int c = lookOf(tab);
-    return c >= 0 ? c : (cfg.libHoriz ? 100 : 0) + cfg.libRows * 10 + cfg.libSize;
+    return c >= 0 ? c : sharedLook();
 }
 
 void App::tabLookMenu() {
@@ -126,9 +133,9 @@ void App::tabLookMenu() {
     m.lookSheet = true;
     m.opts.push_back({ "", "", false, [this, tab] { setLook(tab, lookOf(tab) >= 0 ? -1 : lookCode(tab)); lookRow = 0; } });
     for (const auto& l : LAYOUTS)
-        m.opts.push_back({ "", "", false, [this, tab, code = l.code] { setLook(tab, code + lookCode(tab) % 10); lookRow = 1; } });
+        m.opts.push_back({ "", "", false, [this, tab, code = l.code] { changeLook(tab, code + lookCode(tab) % 10); lookRow = 1; } });
     for (int k = 0; k < 3; k++)
-        m.opts.push_back({ "", "", false, [this, tab, k] { setLook(tab, lookCode(tab) / 10 * 10 + k); lookRow = 2; } });
+        m.opts.push_back({ "", "", false, [this, tab, k] { changeLook(tab, lookCode(tab) / 10 * 10 + k); lookRow = 2; } });
     m.opts.push_back({ "", "", false, [this, tab] { closeModal(); refreshBgs(); openBgPicker(tab); bgDip = .8f; } });
     m.opts.push_back({ "", "", false, [this, tab] { setTabBg(tab, ""); lookRow = 3; } });
     lookRow = 1;
@@ -173,14 +180,15 @@ void App::drawLookSheet(float a) {
     nvgGlobalAlpha(vg, a);
     fillRound(X, y0, W, H + 40, 28, rgb(C_DIALOG));
     hits.push_back({ { X, y0, W, H }, HBlock, 0, 0 });
-    textMid(ellipsize(modal.title, 22, Semi, W - 2 * PAD - 160), 22, Semi, X + PAD, y0 + 38, INK);
-    // вмикач «Свій»
+    const float ownW = float(textWidth(T("Лише для цієї вкладки"), 16, Medium));
+    textMid(ellipsize(modal.title, 22, Semi, W - 2 * PAD - 90 - ownW), 22, Semi, X + PAD, y0 + 38, INK);
+    // вмикач «Лише для цієї вкладки»
     lookKnob = approach(lookKnob, own ? 1.f : 0.f, 1.f / 60, 18);
     const float tx = X + W - PAD - 46, ty = y0 + 24;
-    textMid(T("Свій"), 16, Medium, tx - 12, y0 + 38, INK2, Right);
+    textMid(T("Лише для цієї вкладки"), 16,Medium, tx - 12, y0 + 38, INK2, Right);
     fillRound(tx, ty, 46, 28, 14, mix(rgb(C_TRACK), accent(), lookKnob));
     fillCircle(tx + 14 + 18 * lookKnob, ty + 14, 11, mix(INK, knobOn(), lookKnob));
-    hits.push_back({ { tx - 70, ty - 10, 116, 48 }, HOpt, 0, 0 });
+    hits.push_back({ { tx - 22 - ownW, ty - 10, 68 + ownW, 48 }, HOpt, 0, 0 });
     if (lookRow == 0) shimmerStroke(1.f, tx - 7, ty - 7, 60, 42, [&] { nvgRoundedRect(vg, tx - 7 + FOCUS_W / 2, ty - 7 + FOCUS_W / 2, 60 - FOCUS_W, 42 - FOCUS_W, 21 - FOCUS_W / 2); });
     // ряди-сегменти
     auto seg = [&](int row, float cy, const char* label, const std::vector<const char*>& names, int sel, int first) {
@@ -192,8 +200,8 @@ void App::drawLookSheet(float a) {
         int k = 0;
         for (const char* name : names) {
             const float bx = sx + g + k * (bw + g);
-            if (k == sel) fillRound(bx, cy - SEG / 2 + g, bw, SEG - 2 * g, (SEG - 2 * g) / 2, withA(rgb(0xffffff), own ? .22f : .12f));
-            textMid(T(name), 16, k == sel ? Semi : Medium, bx + bw / 2, cy, k == sel ? (own ? INK : INK2) : INK3, Center, int(bw - 12));
+            if (k == sel) fillRound(bx, cy - SEG / 2 + g, bw, SEG - 2 * g, (SEG - 2 * g) / 2, withA(rgb(0xffffff), .22f));
+            textMid(T(name), 16, k == sel ? Semi : Medium, bx + bw / 2, cy, k == sel ? INK : INK3, Center, int(bw - 12));
             hits.push_back({ { bx, cy - SEG / 2, bw, SEG }, HOpt, first + k, 0 });
             k++;
         }
@@ -203,7 +211,7 @@ void App::drawLookSheet(float a) {
     std::vector<const char*> layouts;
     for (const auto& l : LAYOUTS) layouts.push_back(l.name);
     seg(1, y0 + 100, "Розкладка", layouts, layoutOf(c), OptLayout);
-    seg(2, y0 + 164, "Плитки", { "Малі", "Звичайні", "Великі" }, c % 10, OptSize);
+    seg(2, y0 + 164, "Розмір плиток",{ "Малі", "Звичайні", "Великі" }, c % 10, OptSize);
     if (!bgs.empty()) {                                       // фон: мініатюра й назва; свій — з кнопкою повернути спільний
         const float cy = y0 + 228, sx = X + PAD + LBL, sw = W - 2 * PAD - LBL, g = 6, th = SEG - 2 * g, tw = th * 16 / 9;
         const bool mine = ownBg(tab) != nullptr;

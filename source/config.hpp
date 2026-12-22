@@ -20,14 +20,15 @@ struct Config {
     bool quickMusic = true;     // вкладки швидкого меню (довге утримання HOME): «Музика» і «Bluetooth»; оверлей читає це сам
     bool quickBt = true;
     bool playingTile = true;    // запущене — перша велика плитка в «Усіх іграх»; false — капсула «Грає» біля аватара
-    bool lastFirst = true;      // останнє відкрите — перше в «Усіх іграх» за будь-якого порядку
+    bool playingLabel = true;   // напис «Грає» на значку запущеного
+    bool lastFirst = true;     // останнє відкрите — перше в «Усіх іграх» за будь-якого порядку
     bool kefirLetter = false;   // кнопка Kefir Hub у доці: літера «К» замість кольорового значка
     bool developer = false;
     bool bridgeEnabled = false;
     // Бібліотека (вона ж головний екран)
     std::string mainTab = "all";    // головна вкладка: all / homebrew / c:<назва колекції>
     bool libHoriz = true;           // прокрутка: горизонтальна (типово — один ряд, як колишній головний) чи вертикальна
-    int libRows = 1;                // рядків у горизонтальній прокрутці: 1–3
+    int libRows = 1;                // горизонтально — рядків, 1–3; вертикально 4 — список, 5 — деталі, решта — сітка
     int libSize = 2;                // розмір плиток: 0 — малі, 1 — звичайні, 2 — великі (типово)
     // свій вигляд вкладки (ключ як у mainTab): код = горизонтальна·100 + рядки·10 + розмір; немає запису — як вище
     std::vector<std::pair<std::string,int>> looks;
@@ -59,14 +60,15 @@ struct Config {
             else if (k == "qmusic") quickMusic = v == "1";
             else if (k == "qbt") quickBt = v == "1";
             else if (k == "playingtile") playingTile = v == "1";
-            else if (k == "lastfirst") lastFirst = v == "1";
+            else if (k == "playinglabel") playingLabel = v == "1";
+            else if (k == "lastfirst")lastFirst = v == "1";
             else if (k == "kefirletter") kefirLetter = v == "1";
             else if (k == "developer") developer = v == "1";
             else if (k == "bridge") bridgeEnabled = v == "1";
             else if (k == "lang") lang = atoi(v.c_str());
             else if (k == "maintab") mainTab = v;
             else if (k == "libhoriz") libHoriz = v == "1";
-            else if (k == "librows") libRows = std::clamp(atoi(v.c_str()), 1, 3);
+            else if (k == "librows") libRows = std::clamp(atoi(v.c_str()), 1, 5);
             else if (k == "libsize") libSize = std::clamp(atoi(v.c_str()), 0, 2);
             else if (k == "look") {                       // look=код|вкладка
                 const size_t bar = v.find('|');
@@ -96,7 +98,7 @@ struct Config {
         for (const auto& [tab, id] : tabBgs) fprintf(f, "tabbg=%s|%s\n", id.c_str(), tab.c_str());
         for (const auto& tab : tabOrder) fprintf(f, "taborder=%s\n", tab.c_str());
         fprintf(f, "qmusic=%d\nqbt=%d\nplayingtile=%d\n", quickMusic ? 1 : 0, quickBt ? 1 : 0, playingTile ? 1 : 0);
-        fprintf(f, "lastfirst=%d\nkefirletter=%d\n", lastFirst ? 1 : 0, kefirLetter ? 1 : 0);
+        fprintf(f, "playinglabel=%d\nlastfirst=%d\nkefirletter=%d\n", playingLabel ? 1 : 0, lastFirst ? 1 : 0, kefirLetter ? 1 : 0);
         if (developer) fprintf(f, "developer=1\n");
         if (developer && bridgeEnabled) fprintf(f, "bridge=1\n");
         if (!user.empty()) fprintf(f, "user=%s\n", user.c_str());

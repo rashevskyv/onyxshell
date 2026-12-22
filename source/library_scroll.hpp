@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace ui {
 
@@ -23,6 +24,16 @@ struct LibraryScroll {
     static inline View view = Tiles;
     static inline float cellW = 168, cellH = 168, pad = 0;
     static bool textCells() { return view == List || view == Details; }
+
+    // Розкладки для вибору — одні й ті самі в налаштуваннях і в «Вигляді вкладки». code — без розміру: 100 — горизонтально, десятки — nRows
+    struct Layout { const char* name; int code; };
+    static constexpr Layout LAYOUTS[] = { { "1 ряд", 110 }, { "2 ряди", 120 }, { "3 ряди", 130 }, { "Сітка", 10 },
+                                          { "Список", 40 }, { "Деталі", 50 } };
+    static constexpr int NLAYOUTS = int(std::size(LAYOUTS));
+    static int layoutOf(int code) {
+        for (int k = 0; k < NLAYOUTS; k++) if (LAYOUTS[k].code == code / 10 * 10) return k;
+        return code >= 100 ? 0 : 3;                           // вертикальна сітка — з будь-якою кількістю рядків
+    }
 
     // nRows: горизонтально 1–3 — рядки; вертикально 4 — List, 5 — Details, решта — сітка
     static void configure(bool horiz, int nRows, int size) {

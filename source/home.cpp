@@ -216,7 +216,7 @@ void App::drawDock() {
 }
 
 // Запущена гра — біля аватара: кругла обкладинка й «Грає» (підкладка спільна з аватаром). Фокус — переливна рамка.
-float App::playingWidth() { return 49 + textWidth(T("Грає"), 15, Medium) + 16; }   // обкладинка 34 з полями, відступ 10, текст, поле 16
+float App::playingWidth() { return 49 + textWidth(T("Грає"), 19, Semi) + 16; }   // обкладинка 34 з полями, відступ 10, текст, поле 16
 
 float App::drawPlaying(float x, float cy, float labelA) {
     const Playing run = playing();
@@ -225,7 +225,7 @@ float App::drawPlaying(float x, float cy, float labelA) {
     const float ccx = x + H / 2, cr = C / 2 * ps;
     if (run.icon && *run.icon) image(*run.icon, ccx - cr, cy - cr, 2 * cr, 2 * cr, cr);
     else { fillCircle(ccx, cy, cr, run.icon ? run.tint : rgb(C_ROW_HI)); if (!run.name.empty()) textCentered(firstLetter(run.name), 15, Semi, ccx, cy, INK); }
-    if (labelA > .01f) textMid(T("Грає"), 15, Medium, x + H / 2 + C / 2 + 10, cy, withA(INK, labelA));
+    if (labelA > .01f) textMid(T("Грає"), 19, Semi, x + H / 2 + C / 2 + 10, cy, withA(rgb(C_BAT_CHARGE), labelA));
     if (topOn(TopPlaying)) {
         const float g = 4 + FOCUS_W, fx = sx - g, fy = cy - sh / 2 - g, fw = sw + 2 * g, fh = sh + 2 * g;
         shimmerStroke(1.f, fx, fy, fw, fh, [&] { nvgRoundedRect(vg, fx + FOCUS_W / 2, fy + FOCUS_W / 2, fw - FOCUS_W, fh - FOCUS_W, fh / 2 - FOCUS_W / 2); });
@@ -535,12 +535,14 @@ void App::drawCard(int tab, int pos, float tx, float ty, float w, float a, bool 
         fillRound(tx+6, ty+6, 26, 26, 7, withA(rgb(0x121212), a*.82f));
         icon(icons::Card, tx+19, ty+19, 19, withA(INK,a));
     }
-    if (cardActive(card) && w >= 90) {                        // (на дрібних значках списку «Грає» пише drawCellText) запущена — чорна плашка «Грає» знизу, як на Switch 2
-        const float k = std::clamp(w / 216.f, .6f, 1.2f), fs = 15 * k, ph = 30 * k;
+    if (cfg.playingLabel && cardActive(card) && w >= 90) {                      // (на дрібних значках списку «Грає» пише drawCellText) запущена — чорна плашка «Грає» знизу, як на Switch 2
+        const float k = std::clamp(w / 216.f, .7f, 1.25f), ph = 42 * k, room = w - 32 * k;
         const std::string label = T("Грає");
-        const float pw = std::min(w - 16 * k, textWidth(label, int(fs), Medium) + 34 * k);
+        float fs = 24 * k;                                    // довге слово (інша мова) — дрібніше, але вміщається
+        if (const float tw = float(textWidth(label, int(fs), Semi)); tw > room) fs *= room / tw;
+        const float pw = std::min(w - 16 * k, textWidth(label, int(fs), Semi) + 36 * k);
         fillRound(tx + (w - pw) / 2, ty + w - ph - 10 * k, pw, ph, ph / 2, withA(rgb(0x000000), a * .78f));
-        textCentered(label, int(fs), Medium, tx + w / 2, ty + w - ph / 2 - 10 * k, withA(rgb(C_BAT_CHARGE), a));
+        textCentered(label, int(fs), Semi, tx + w / 2, ty + w - ph / 2 - 10 * k, withA(rgb(C_BAT_CHARGE), a));
     }
     if (ring) gameRing(tx, ty, w, w, r, a, focusKey, dt);
 }
@@ -564,19 +566,19 @@ static std::string joinDots(std::initializer_list<std::string> parts) {
 void App::drawCellText(CardRef c, const Rect& cell, float a, bool focused) {
     using L = LibraryScroll;
     const CardInfo in = cardInfo(c);
-    const bool active = cardActive(c);
+    const bool active = cfg.playingLabel && cardActive(c);
     const float cy = cell.y + cell.h / 2, x = cell.x + L::tile + 2 * L::pad + 6, right = cell.x + cell.w - 16;
     const Color name = withA(INK, a), sub = withA(focused ? INK2 : INK3, a);
     if (L::view == L::List) {                                 // ліворуч назва й файл, праворуч версія, розмір і автор
         const std::string top = joinDots({ in.version, in.stat }), play = !active ? "" : top.empty() ? T("Грає") : std::string(T("Грає")) + "  ·  ";
-        const float half = cell.h * .17f, topW = std::min(260.f, float(textWidth(top, 15, Medium))), playW = textWidth(play, 15, Semi);
+        const float half = cell.h * .17f, topW = std::min(260.f, float(textWidth(top, 15, Medium))), playW = textWidth(play, 19, Semi);
         const float rw = std::max(topW + playW, std::min(360.f, float(textWidth(in.author, 14, Medium))));
         const int lw = int(right - rw - 24 - x);
         textMid(cardName(c), 18, Semi, x, in.file.empty() ? cy : cy - half, name, Left, lw);
         textMid(in.file, 14, Medium, x, cy + half, sub, Left, lw);
         const float ty = in.author.empty() ? cy : cy - half;
         textMid(top, 15, Medium, right, ty, withA(active ? INK : INK2, a), Right, 260);
-        if (active) textMid(play, 15, Semi, right - topW - playW, ty, withA(rgb(C_BAT_CHARGE), a));
+        if (active) textMid(play, 19, Semi, right - topW - playW, ty, withA(rgb(C_BAT_CHARGE), a));
         textMid(in.author, 14, Medium, right, cy + half, sub, Right, 360);
         return;
     }
