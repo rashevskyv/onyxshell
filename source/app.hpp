@@ -217,7 +217,8 @@ private:
         if (key != ringFor) { ringFor = key; ringPop = { 1.07f, 0.f }; }   // нова гра — рамка з'являється трохи більшою
         ringPop.step(1.f, dt, 7.f, .42f);
         const float g = 4, t = FOCUS_W;                      // зазор від плитки і товщина
-        const float s = ringPop.x, ew = (w + 2 * (g + t)) * s, eh = (h + 2 * (g + t)) * s;
+        const float pop = (std::min(w, h) + 2 * (g + t)) * (ringPop.x - 1);   // від меншого боку: довгий рядок списку не вистрибує за екран
+        const float ew = w + 2 * (g + t) + pop, eh = h + 2 * (g + t) + pop;
         const float ex = x + w / 2 - ew / 2, ey = y + h / 2 - eh / 2;
         // переливна рамка, як на Switch 2, з кольору акценту (налаштування): градієнт між двома зсувами відтінку, що повільно
         // обертається, і світліший відблиск під іншим кутом. Синій акцент дає фіолетовий → синій, як у Switch 2.

@@ -52,7 +52,7 @@ void beginFrame();
     std::string ellipsize(const std::string& s, int size, Weight w, int maxw);
     void textMid(const std::string& s, int size, Weight w, float x, float cy, Color c, Align a = Left, int maxw = 0);   // cy — центр рядка
     void textCentered(const std::string& s, int size, Weight w, float cx, float cy, Color c);   // точно по центру видимих літер
-    void letterCentered(const std::string& s, int size, Weight w, float cx, float cy, Color c);   // те саме без округлення до пікселя
+    void letterCentered(const std::string& s, int size, Weight w, float cx, float cy, Color c);   // одна літера: центр за її шириною, без округлення до пікселя
 
     void fillRect(float x, float y, float w, float h, Color c);
     void fillRound(float x, float y, float w, float h, float r, Color c);
