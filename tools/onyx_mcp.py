@@ -432,6 +432,8 @@ def invoke(name, args):
     if op=="watch":
         return {"type":"text","text":watch(args)}
     if op == "deploy":
+        if json.loads(request("status"))["game_active"]:   # the Switch would refuse only after the whole upload and show a failed transfer
+            raise ValueError("Close the running game or program on the Switch first")
         b = read_build()
         digest = hashlib.sha256(b).hexdigest()
         text = request(b"\0" + b).decode()

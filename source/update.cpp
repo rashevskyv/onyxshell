@@ -259,8 +259,16 @@ bool fetchRelease(const std::string& body, const std::string& tag) {
     }
     mkdir(dir, 0777);
     got = 0; total = sum; state = Downloading;
-    for (size_t i = 0; i < std::size(kAssets); i++)
-        if (!download(kAssets[i], as[i])) { clearDir(); return false; }
+    for (size_t i = 0; i < std::size(kAssets); i++) {
+        const long long before = got;
+        bool ok = false;
+        for (int tries = 0; tries < 4 && !ok && !quit; tries++) {   // з'єднання з GitHub часом рветься посеред файлу — той самий файл ще раз
+            if (tries) svcSleepThread(1'000'000'000ULL * tries);
+            got = before;
+            ok = download(kAssets[i], as[i]);
+        }
+        if (!ok) { clearDir(); return false; }
+    }
     if (FILE* f = fopen(readyFile, "w")) { fprintf(f, "%s\n", tag.c_str()); fclose(f); } else { clearDir(); return false; }
     mutexLock(&mx); ready = tag; mutexUnlock(&mx);
     sys::log("update: %s downloaded and verified", tag.c_str());
