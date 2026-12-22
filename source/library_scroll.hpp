@@ -51,7 +51,7 @@ struct LibraryScroll {
             step = tile + 44;                              // місце під назву вибраної
             first = top + 18;
         } else {
-            rows = std::clamp(nRows, 1, 3); columns = 0;
+            rows = nRows > 3 ? 1 : std::max(nRows, 1); columns = 0;   // 4 — прибраний вигляд «hbmenu» зі старих налаштувань: один ряд
             static constexpr float sizes[3][3] = { { 200, 236, 268 }, { 150, 170, 190 }, { 100, 112, 124 } };
             tile = sizes[rows - 1][size];
             gap = rows == 1 ? 28 : 20;
