@@ -186,6 +186,7 @@ static const char* const EN[][2] = {
     { "Обробка збереження…", "Processing save…" }, { "Помилка збереження", "Save operation failed" },
     { "Збереження оброблено", "Save operation completed" },
     { "Підтвердити", "Confirm" }, { "Увімкнути", "Enable" },
+    { "Нижня панель", "Dock" }, { "Колір рамки", "Outline color" }, { "Як на Switch 2", "Like on Switch 2" }, { "Як акцент", "Same as accent" },
     { "Колір акценту", "Accent color" }, { "Фон", "Background" }, { "Затемнення фону", "Background dimming" },
     // вибір фону
     { "Знімок", "Screenshot" }, { "З Альбому", "From Album" }, { "Зробити фоном", "Set as background" },

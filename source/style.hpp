@@ -23,14 +23,20 @@ constexpr unsigned C_INK = 0xf2f2f2, C_INK2 = 0xbdbdbd, C_INK3 = 0x8c8c8c, C_INK
 constexpr unsigned C_BAT_LOW = 0xe5534b, C_BAT_CHARGE = 0x5ccf5a, C_ICON_DIM = 0x4a4743;
 constexpr float R_S = 12, R_M = 20, R_L = 28;
 constexpr float FOCUS_W = 4;
-// Рамка фокуса — колесо кольорів, як на Switch 2: ті самі кольори й рух, що в Ultrahand і Kefir Hub, від акценту не залежать.
+// Рамка фокуса — колесо кольорів, як на Switch 2: ті самі кольори й рух, що в Ultrahand і Kefir Hub (або один колір із налаштувань).
 // Чотири опори через чверть кола (синій, крижаний, барвінковий, рожевий), оберт за годинниковою стрілкою за 6 с;
 // крижаний і рожевий пульсують чотири рази за оберт. Однаково в оболонці й оверлеї.
 struct Wheel {
     struct C { float r, g, b; };                              // 0–255
     C c[4]; float rot;
     static C lerp(C a, C b, float t) { return { a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t }; }
-    explicit Wheel(double seconds) : rot(float(std::fmod(seconds, 6.0) / 6.0)) {
+    // one — свій колір рамки (0xRRGGBB): ті самі опори, але з його світлішого й темнішого відтінків; −1 — кольори Switch 2
+    explicit Wheel(double seconds, int one = -1) : rot(float(std::fmod(seconds, 6.0) / 6.0)) {
+        if (one >= 0) {
+            const C b{ float(one >> 16 & 255), float(one >> 8 & 255), float(one & 255) };
+            c[0] = b; c[1] = c[3] = lerp(b, { 255, 255, 255 }, .55f); c[2] = lerp(b, { 0, 0, 0 }, .25f);
+            return;
+        }
         auto pulse = [this](float lag) { return (std::cos(6.2831853f * (4 * rot - lag)) + 1) / 2; };
         c[0] = { 0x00, 0x66, 0xff };
         c[1] = lerp({ 0xee, 0xff, 0xff }, { 0xaa, 0xee, 0xff }, pulse(0));

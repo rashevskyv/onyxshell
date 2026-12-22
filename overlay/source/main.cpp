@@ -134,7 +134,8 @@ namespace {
 const Col INK = rgb(style::C_INK), INK2 = rgb(style::C_INK2), INK3 = rgb(style::C_INK3);
 const Col PANEL = rgb(style::C_BG), CARD = rgb(style::C_ROW), CARD2 = rgb(style::C_ROW_HI), LINE = rgb(0xffffff, .06f);
 unsigned ACCENT_HEX = 0x6b9bff;
-Col ACCENT = rgb(0x6b9bff);                                      // колір акценту оболонки (theme.ini), читається при кожному відкритті
+int RING = -1;                                                   // колір рамки вибору звідти ж; −1 — різнокольорова
+Col ACCENT = rgb(0x6b9bff);                                     // колір акценту оболонки (theme.ini), читається при кожному відкритті
 const Col DARK = rgb(style::C_INK_DARK), TRACK = rgb(style::C_TRACK), ON = rgb(style::C_INK);
 
 // ---------- пружина для анімацій ----------
@@ -552,7 +553,7 @@ void focusRing(float rt[5], bool has, float dt) {
     if (!ui.ringInit) { for (int k = 0; k < 5; k++) ui.ring[k] = { rt[k], 0 }; ui.ringInit = true; }
     for (int k = 0; k < 5; k++) ui.ring[k].step(rt[k], dt, 5.5f, .62f);   // рамка їде на пружині, як у меню
     roundStrokeShimmer(ui.ring[0].x, ui.ring[1].x, ui.ring[2].x, ui.ring[3].x, std::max(4.f, ui.ring[4].x), FOCUS_W,
-                       style::Wheel(armTicksToNs(armGetSystemTick()) / 1e9));
+                       style::Wheel(armTicksToNs(armGetSystemTick()) / 1e9, RING));
 }
 
 // ---------- вікно живлення (утримання кнопки живлення або значок на панелі): картка по центру екрана ----------
@@ -1515,7 +1516,7 @@ int main(int argc, char** argv) {
 
     auto prepare = [&] {                                          // мова, колір і вібрація — як в оболонці зараз
         loadLang();
-        ACCENT_HEX = theme::readAccent(0x6b9bff); ACCENT = rgb(ACCENT_HEX);
+        ACCENT_HEX = theme::readAccent(0x6b9bff); ACCENT = rgb(ACCENT_HEX); RING = theme::readRing();
         buzz = hapticsOn();
         loadTabs(); if (!tabOn(curTab())) setTab(0);                        // вкладку вимкнули в налаштуваннях, поки вона була відкрита
         osnd::g_enabled = soundsOn();

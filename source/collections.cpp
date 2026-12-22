@@ -99,7 +99,7 @@ void App::setLook(int tab, int code) {
     useLayout(libTab);
 }
 
-// Спільний вигляд (він же в налаштуваннях) — для всіх вкладок без свого
+// Спільний вигляд — для всіх вкладок без свого. Зміна в налаштуваннях спершу прибирає свої вигляди: інакше її не видно
 void App::setSharedLook(int code) {
     cfg.libHoriz = code >= 100; cfg.libRows = code / 10 % 10; cfg.libSize = code % 10;
     markDirty();

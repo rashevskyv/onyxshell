@@ -41,7 +41,7 @@ Net net();
 // Те саме для рядка статусу: останній знімок фонового потоку, без звернень до служб (головний цикл не чекає).
 Power powerNow();
 Net netNow();
-void saveAccent(unsigned rgb);            // колір рамки для onyxoverlay — на SD у фоні
+void saveAccent(s64 colors);              // акцент і рамка ((колір + 1) << 32, 0 — різнокольорова) для onyxoverlay — на SD у фоні
 
 struct Pads {
     bool handheld = true;                 // Joy-Con на консолі — нічого не показуємо

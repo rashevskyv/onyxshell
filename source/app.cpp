@@ -651,6 +651,7 @@ void App::topAction(int item) {
 void App::press(u64 k) {
     if (dragMoved && (drag == DSettings || drag == DSettingsList)) return;
     flingT = 0;                                               // кнопка перебиває інерцію свайпа
+    const int page = (k & HidNpadButton_ZR) ? 5 : (k & HidNpadButton_ZL) ? -5 : 0;   // ZL / ZR у списках налаштувань і вікон — на п'ять рядків
     if (zone == ZModal) {
         if (modal.lookSheet) { lookSheetPress(k); return; }
         if (modal.partConfirm && (k & HidNpadButton_B)) { cancelPart(); return; }
@@ -661,6 +662,7 @@ void App::press(u64 k) {
         const u64 prev = row ? HidNpadButton_AnyLeft : HidNpadButton_AnyUp, next = row ? HidNpadButton_AnyRight : HidNpadButton_AnyDown;
         if (k & prev) { if (mi == 0) snd::play(snd::Limit); mi = std::max(0, mi - 1); }
         if (k & next) { if (mi == n - 1) snd::play(snd::Limit); mi = std::min(n - 1, mi + 1); }
+        if (page && !row && n) { const int to = std::clamp(mi + page, 0, n - 1); if (to == mi) snd::play(snd::Limit); mi = to; }
         for (int i = 0; i < n; i++)                          // кнопка з власною літерою (X — hbmenu у підказці Альбому)
             if (modal.opts[i].glyph == "X" && (k & HidNpadButton_X)) { mi = i; k |= HidNpadButton_A; }
         if ((k & HidNpadButton_A) && n) { auto fn = modal.opts[mi].fn; pressFx("opt" + std::to_string(mi)); if (fn) later(fn, .1f); }
@@ -680,12 +682,14 @@ void App::press(u64 k) {
         if (!setInItems) {
             if (k & HidNpadButton_AnyUp) { if (si == 0) snd::play(snd::Limit); pickSection(std::max(0, si - 1)); }
             if (k & HidNpadButton_AnyDown) { if (si == ns - 1) snd::play(snd::Limit); pickSection(std::min(ns - 1, si + 1)); }
+            if (page) { const int to = std::clamp(si + page, 0, ns - 1); if (to == si) snd::play(snd::Limit); pickSection(to); return; }
             if ((k & (HidNpadButton_AnyRight | HidNpadButton_A)) && ni) { setInItems = true; sj = 0; }
             if (k & HidNpadButton_B) { snd::play(snd::Back); zone = ZTop; topSel = TopSettings; }   // назад — на шестерню, звідки прийшли
             return;
         }
         if (k & HidNpadButton_AnyUp) sj = std::max(0, sj - 1);
         if (k & HidNpadButton_AnyDown) sj = std::min(ni - 1, sj + 1);
+        if (page) { const int to = std::clamp(sj + page, 0, std::max(0, ni - 1)); if (to == sj) snd::play(snd::Limit); sj = to; return; }
         const auto it = sets[si].items[sj].kind;
         if (k & HidNpadButton_AnyLeft) { if (it == SChoice) { pressFx("set" + std::to_string(sj), false); settingsChange(-1); } else setInItems = false; }
         if ((k & HidNpadButton_AnyRight) && it == SChoice) { pressFx("set" + std::to_string(sj), false); settingsChange(1); }
@@ -718,6 +722,7 @@ void App::press(u64 k) {
         int& cur = cursorFor(libTab);
         const int cnt = libraryCount();
         const int last = cnt - 1, prev = cur;
+        if ((k & HidNpadButton_X) && !(cnt > 0 && libraryActive())) { toDock(); return; }   // X — одразу в док; на запущеному — закрити
         const auto toTop = [&] { zone = ZTop; topSel = TopTabs; snd::play(snd::AccFocus); };   // ↑ із сітки — на вкладки, вони найближчі
         if (cnt <= 0) {
             if (k & HidNpadButton_AnyUp) toTop();
@@ -753,7 +758,7 @@ void App::press(u64 k) {
         if (cur != prev) libBarTime = 1.15f;
         if ((k & (HidNpadButton_AnyLeft | HidNpadButton_AnyRight | HidNpadButton_AnyUp | HidNpadButton_AnyDown)) && cur == prev) snd::play(snd::Limit);
         if (k & HidNpadButton_Plus) { libraryOptions(); return; }
-        if (k & HidNpadButton_X) { if (libraryActive()) askCloseGame(); return; }
+        if (k & HidNpadButton_X) { askCloseGame(); return; }
         if (k & HidNpadButton_A) {
             if (!homebrewSelected()) {
                 pressFx("lib" + std::to_string(li)); const int g = lv(li);
@@ -777,10 +782,13 @@ void App::press(u64 k) {
         const int dir = (k & HidNpadButton_AnyRight) ? 1 : (k & HidNpadButton_AnyLeft) ? -1 : 0;
         if (dir && topSel == TopTabs && nextTab(dir) >= 0) { setLibTab(nextTab(dir)); snd::play(snd::AccFocus); }   // на вкладках ← → їх перемикають
         else if (dir) topMove(dir);
-        else if ((k & HidNpadButton_AnyUp) && !inDock) snd::play(snd::Limit);
-        else if ((k & HidNpadButton_AnyDown) && inDock) snd::play(snd::Limit);
+        else if ((k & HidNpadButton_AnyUp) && !inDock) { if (!repeatPress) toDock(); }       // по колу: згори — у док, з доку — на вкладки;
+        else if ((k & HidNpadButton_AnyDown) && inDock) {                                    // лише окремим натисканням, не утриманням
+            if (!repeatPress) { topSel = TopTabs; snd::play(snd::AccFocus); }
+        }
         else if (k & (HidNpadButton_AnyDown | HidNpadButton_AnyUp | HidNpadButton_B)) zone = ZLib;
         else if ((k & HidNpadButton_X) && (topSel == TopPlaying || (topSel == TopKefir && kefirRunning()))) askCloseGame();
+        else if (k & HidNpadButton_X) { if (inDock) zone = ZLib; else toDock(); }            // X ще раз — назад у сітку
         else if (k & HidNpadButton_A) topAction(topSel);
     }
 }

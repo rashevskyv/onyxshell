@@ -200,7 +200,7 @@ private:
     // Рамка фокуса (плитки, кнопки, значки доку): x, y, w, h, rad — зовнішній край. Кольори — колесо style::Wheel, як в Ultrahand.
     // NanoVG не має кутового градієнта, тож контур складено з коротких відрізків, кожен зі своїм лінійним градієнтом.
     void shimmerStroke(float alpha, float x, float y, float w, float h, float rad) {
-        const style::Wheel wheel(time);
+        const style::Wheel wheel(time, ringColor());
         const float t = FOCUS_W / 2, cx = x + w / 2, cy = y + h / 2;
         const float r = std::clamp(rad - t, 1.f, std::min(w, h) / 2 - t), hw = w / 2 - t - r, hh = h / 2 - t - r;   // осьова лінія рамки
         auto col = [&](float px, float py) {
@@ -332,10 +332,15 @@ private:
         }
         accCur = mix(accCur, tgt, 1.f - std::exp(-dt * 7.f));
         // той самий колір — оверлею (рамка фокуса в панелі керування); пишемо лише коли ціль змінилась, не частіше ніж раз на 0,4 с
-        const unsigned want = (unsigned(tgt.r) << 16) | (unsigned(tgt.g) << 8) | tgt.b;
+        const s64 acc = (s64(tgt.r) << 16) | (s64(tgt.g) << 8) | tgt.b;
+        const s64 want = acc | (cfg.ring == 0 ? 0 : (cfg.ring == 1 ? acc : s64(ringColor())) + 1) << 32;
         if (want != accWritten && armTicksToNs(armGetSystemTick() - accWrittenAt) > 400000000ULL) { sys::saveAccent(want); accWritten = want; accWrittenAt = armGetSystemTick(); }
     }
-    unsigned accWritten = 0xFFFFFFFF; u64 accWrittenAt = 0;
+    // колір рамки вибору з налаштувань, −1 — різнокольорова
+    int ringColor() const {
+        return cfg.ring == 0 ? -1 : cfg.ring == 1 ? int(accCur.r) << 16 | int(accCur.g) << 8 | int(accCur.b) : int(ACCENTS[std::clamp(cfg.ring - 2, 0, ACCENT_N - 1)]);
+    }
+    s64 accWritten = -1; u64 accWrittenAt = 0;
     Color ground() const { return rgb(bgs.empty() ? 0x000000 : bgs[bgIndex].ground); }
     void drawBgDim() { if (bg::dimmable()) fillRect(0, 0, 1280, 720, withA(ground(), cfg.dim / 100.f)); }   // затемнення фону з налаштувань
 

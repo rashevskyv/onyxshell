@@ -263,7 +263,7 @@ void App::drawHints() {
             add("Y", T("Сортування"));
             const bool active = libraryActive();
             add("+", T("Опції"));
-            if (active) add("X",T("Закрити"));
+            add("X", active ? T("Закрити") : T("Нижня панель"));
             add("A", active ? T("Продовжити") : T("Запустити"));
         } else if (collOf(libTab) >= 0) add("A",T("Змінити склад"));
         break;

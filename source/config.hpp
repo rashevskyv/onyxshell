@@ -11,6 +11,7 @@
 // Налаштування оболонки: sdmc:/config/onyxshell/config.ini, формат key=value.
 struct Config {
     int accent = 5;        // 5 — від гри (як на Xbox)
+    int ring = 0;          // рамка вибору: 0 — різнокольорова, як на Switch 2; 1 — як акцент; 2 + номер кольору акценту
     std::string background = "topo";
     int dim = 50;          // затемнення фону, %
     int sort = 1;          // бібліотека (Y): 0 — за назвою, 1 — останній запуск (типово: важливе попереду), 2 — час у грі
@@ -52,6 +53,7 @@ struct Config {
             std::string k = line, v = eq + 1;
             while (!v.empty() && (v.back() == '\n' || v.back() == '\r')) v.pop_back();
             if (k == "accent") accent = atoi(v.c_str());
+            else if (k == "ring") ring = std::clamp(atoi(v.c_str()), 0, 9);
             else if (k == "background") background = v;
             else if (k == "dim") dim = atoi(v.c_str());
             else if (k == "sort") sort = atoi(v.c_str());
@@ -94,6 +96,7 @@ struct Config {
         mkdir("sdmc:/config/onyxshell/backgrounds", 0777);
         FILE* f = fopen(kPath, "w");
         if (!f) return;
+        fprintf(f, "ring=%d\n", ring);
         fprintf(f, "accent=%d\nbackground=%s\ndim=%d\nsort=%d\nhaptics=%d\nsounds=%d\nlock=%d\nlang=%d\n", accent, background.c_str(), dim, sort, haptics ? 1 : 0, sounds ? 1 : 0, lockScreen ? 1 : 0, lang);
         fprintf(f, "maintab=%s\nlibhoriz=%d\nlibrows=%d\nlibsize=%d\n", mainTab.c_str(), libHoriz ? 1 : 0, libRows, libSize);
         for (const auto& [tab, code] : looks) fprintf(f, "look=%d|%s\n", code, tab.c_str());
