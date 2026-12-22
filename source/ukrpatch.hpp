@@ -32,15 +32,19 @@ inline std::vector<uint8_t> unyaz(const std::vector<uint8_t>& b) {
 
 // dir — тека мови в romfs системних вікон: EUru, USen, EUen
 inline bool installed(const std::string& dir, const std::string& contents = "sdmc:/atmosphere/contents") {
-    FILE* f = fopen((contents + "/0100000000001003/romfs/message/" + dir + "/controller.msbt.szs").c_str(), "rb");
-    if (!f) return false;
-    std::vector<uint8_t> b(256 << 10);
-    b.resize(fread(b.data(), 1, b.size(), f));
-    fclose(f);
-    const auto t = unyaz(b);
-    int n = 0;
-    for (size_t i = 0; i + 1 < t.size(); i += 2) n += t[i] == 0x57 && t[i + 1] == 0x04;   // U+0457 в UTF-16LE
-    return n >= 3;
+    // common.msbt є в усіх системних вікон; на консолі буває лише частина перекладу, тож годиться будь-яке з них
+    for (const char* id : { "010000000000100C", "0100000000001003", "0100000000001008", "0100000000001048" }) {
+        FILE* f = fopen((contents + "/" + id + "/romfs/message/" + dir + "/common.msbt.szs").c_str(), "rb");
+        if (!f) continue;
+        std::vector<uint8_t> b(256 << 10);
+        b.resize(fread(b.data(), 1, b.size(), f));
+        fclose(f);
+        const auto t = unyaz(b);
+        int n = 0;
+        for (size_t i = 0; i + 1 < t.size(); i += 2) n += t[i] == 0x57 && t[i + 1] == 0x04;   // U+0457 в UTF-16LE
+        if (n >= 2) return true;
+    }
+    return false;
 }
 
 }  // namespace ukrpatch
