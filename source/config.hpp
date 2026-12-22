@@ -36,7 +36,7 @@ struct Config {
     std::vector<std::string> tabOrder;   // порядок вкладок (ключі як у mainTab); порожньо — звичайний
     std::string user;           // вибраний профіль (hex; після ввімкнення консолі — останній, хто грав)
     std::string updateShown;    // про яку нову версію вже сповістили
-    int lang = 0;          // мова оболонки: 0 — українська, 1 — English
+    int lang = 0;          // мова оболонки: номер у langs.hpp
 
     static constexpr const char* kPath = "sdmc:/config/onyxshell/config.ini";
 
