@@ -42,7 +42,7 @@ include $(DEVKITPRO)/libnx/switch_rules
 TARGET		:=	onyxshell
 APP_TITLE	:=	Onyx Shell
 APP_AUTHOR	:=	onyxshell
-APP_VERSION	:=	1.0.381
+APP_VERSION	:=	1.0.383
 BUILD		:=	build
 # onyxshell.nro — контейнер ресурсів меню (romfs: шрифти, значки, шейдери, onyxforward, hbl32). Саме меню — у ядрі: core/Makefile.
 SOURCES		:=	pack

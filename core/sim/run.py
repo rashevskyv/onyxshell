@@ -50,7 +50,7 @@ def play(*a):
 
 
 bad = 0
-for s in ("game_sleep", "menu_sleep", "menu_sleep_twice", "lock_mash", "menu_no_game"):
+for s in ("home_routes", "game_sleep", "menu_sleep", "menu_sleep_twice", "lock_mash", "menu_no_game"):
     o = play(s)
     print(o if "ПОМИЛКА" in o else o.splitlines()[0])
     bad += "ПОМИЛКА" in o

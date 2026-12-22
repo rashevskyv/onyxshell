@@ -25,7 +25,8 @@
   "onyx:rbt",
   "onyx:zz",
   "onyx:ul",
-  "onyx:cd"
+  "onyx:cd",
+  "onyx:hh"
  ],
  "kernel_capabilities": [
   {

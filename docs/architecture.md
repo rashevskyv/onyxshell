@@ -62,7 +62,7 @@ Rule: the screen is never empty. Whatever goes away does so under something alre
 
 - **Game to menu (HOME).** The overlay fades the menu background over the game (`COVER`) and answers `COVERED`. Only then does the core take the screen and show the menu. The menu reports `Ready` after its first shown frame, and the cover fades out.
 - **Menu to game.** The core creates the game, the overlay covers the menu, and the menu freezes at the same time. The game starts only once the menu no longer draws.
-- **HOME by two routes.** The system sends HOME both on the general channel and as a hid event. A second press within 0.4 s is dropped.
+- **HOME input.** The core handles both short presses and holds. In the menu, a raw HID event waits for a quick release or a system message. The overlay forwards holds to the core and handles them locally if the core is unavailable.
 - **Who has the screen.** Messages 1 and 2 tell the core whether it's in the foreground. The core gets them and forwards them to the menu.
 
 ## Sleep

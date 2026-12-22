@@ -41,5 +41,12 @@ Result appletCreateLibraryApplet(AppletHolder*,AppletId,LibAppletMode); Result a
 Result appletHolderRequestExit(AppletHolder*); inline Result appletHolderRequestExitOrTerminate(AppletHolder*,u64){return 0;}
 Result appletRequestToGetForeground(); Result appletStartSleepSequence(bool); inline Result appletStartShutdownSequence(){return 0;} inline Result appletStartRebootSequence(){return 0;} inline Result appletInvalidateTransitionLayer(){return 0;}
 Result appletGetMessage(u32*); inline void appletProcessMessage(u32){} inline Result appletPopFromGeneralChannel(AppletStorage*){return 1;} inline Result appletApproveToDisplay(){return 0;} inline Result appletSetHandlesRequestToDisplay(bool){return 0;} inline Result appletLoadAndApplyIdlePolicySettings(){return 0;}
+struct HidHomeButtonState { u64 sampling_number, buttons; };
+inline int simHomeButton=-1;
+inline size_t hidGetHomeButtonStates(HidHomeButtonState* state, size_t) {
+    if (simHomeButton<0) return 0;
+    state->buttons=simHomeButton;
+    return 1;
+}
 inline Result hidsysInitialize(){return 1;} inline Result hidsysActivateHomeButton(){return 0;} inline Result hidsysAcquireHomeButtonEventHandle(Event*,bool){return 1;} inline Result eventWait(Event*,u64){return 1;}
 void simLog(const char*,va_list);

@@ -150,6 +150,38 @@ int main(int argc, char** argv) {
     host::pct = 64; open(); setTab(2); bt.scanning = true; bt.deadline = ~0ULL; btRefresh();
     settle([](float dt) { drawBt(dt); }); dump("19_bluetooth");
     bt.row = 2; settle([](float dt) { drawBt(dt); }); dump("20_bluetooth_device");
+    btKeys(HidNpadButton_Y);
+    if (!bt.confirmForget || !bt.scanning) return 2;
+    settle([](float dt) { drawBt(dt); }); dump("21_bluetooth_forget");
+    btKeys(HidNpadButton_B);
+    if (bt.confirmForget || bt.row!=2) return 3;
+    btKeys(HidNpadButton_Y);
+    host::btDevs[1].addr.address[5]^=1;
+    btRefresh();
+    if (bt.confirmForget || bt.row!=0) return 4;
+    btStopScan();
+    bt.row=0;
+    bt.devs.resize(1);
+    bt.devs.front().name="EDIFIER G2000";
+    settle([](float dt) { drawBt(dt); }); dump("22_bluetooth_connected");
+    // No Bluetooth reconnect: normal volume keys must always show the popup.
+    BtVolumeSync sync;
+    auto ms=[](u64 t){ return armNsToTicks(t*1000000ULL); };
+    if (sync.suppress(0)) return 8;
+    sync.begin(0);
+    if (!sync.suppress(ms(1400)) || !sync.suppress(ms(1800)) || sync.suppress(ms(2400))) return 9;
+    sync.begin(ms(3000));
+    for (int t=3000; t<5800; t+=100) if (!sync.suppress(ms(t))) return 10;
+    if (sync.suppress(ms(5800))) return 11;
+    BtTouch touch;
+    touch.begin(true,MX0+10,BT_LIST_Y+10);
+    bt.devs[0].addr.address[0]^=1;
+    touch.tap(1);
+    if (bt.row!=0) return 5;
+    bt.devs.resize(BT_ROWS+3);
+    if (touch.scroll(10) || !touch.scroll(4*BT_STEP) || bt.first!=3) return 6;
+    if (!touch.scroll(-BT_STEP) || bt.first!=0) return 7;
+    btClose();
     printf("ok\n");
     return 0;
 }
