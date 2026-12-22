@@ -521,6 +521,8 @@ static void gameToFront() {
 
 static void startCreated() {
     g_created = false;
+    // Перехідний шар — останній кадр меню: система показує його, доки програма не намалює свій перший. Скинути — буде чорне.
+    { Result ri = appletInvalidateTransitionLayer(); log("transition layer before start: 0x%X", ri); }
     appletUnlockForeground();
     Result rc = appletApplicationStart(&g_app);
     log("start: 0x%X", rc);
@@ -915,7 +917,11 @@ static void handleCommand(const Msg& m) {
         AccountUid uid{}; uid.uid[0] = m.b; uid.uid[1] = m.c;
         const int res = createGame(m.a, uid);
         reply(u64(s64(res)));
-        if (res > 0) closeUiFor(AfterStart), coverAndClose();
+        if (res > 0) {                                           // до першого кадру програми — чорне, а не фон меню
+            closeUiFor(AfterStart);
+            ports::knock(ports::COVER_BLACK);
+            coverAndClose();
+        }
         break;
     }
     case ResumeGame:

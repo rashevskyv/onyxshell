@@ -260,7 +260,7 @@ void App::startGame(int idx) {
     }   // що відкриє onyxloader у слоті гри
     writeLockBg();
     int r = sys::game::start(gid, g.startupUser, uid);
-    resuming = r > 0;
+    resuming = launching = r > 0;
     if (r > 0) {                                          // гру створено: закриваємось, і ядро її стартує
         if (gid != sys::kAppSlotId) touchLaunch(gameKey(gid));   // .nro запам'ятовує openNro
         else {
@@ -371,6 +371,7 @@ void App::startBridge() {
 // hbmenu та інші .nro відкриває ядро, коли меню завмре; спершу дати дограти звук відкриття
 void App::closeToLoader() {
     svcSleepThread(350000000ULL);
+    launching = true;
     sys::openLoader();
 }
 
@@ -765,7 +766,7 @@ void App::press(u64 k) {
         return;
     }
     if (zone == ZTop) {                                       // профіль · «Грає» · вкладки; док унизу
-        if (topSel == TopPlaying && !sys::game::active()) topSel = TopAvatar;   // гру закрили — пігулки вже немає
+        if (topSel == TopPlaying && !topShown(TopPlaying)) topSel = TopAvatar;   // гру закрили — пігулки вже немає
         if (k & (HidNpadButton_R | HidNpadButton_L)) {
             zone = ZLib;
             if (const int t = nextTab((k & HidNpadButton_R) ? 1 : -1); t >= 0) setLibTab(t);
@@ -1085,6 +1086,8 @@ void App::park() {
     bg::pause();
     soundsReady();
     snd::shutdown();
+    // Запускаємо програму: останній кадр меню — чорний. Його видно між екраном запуску й першим кадром програми
+    if (std::exchange(launching, false) && gfx::ready()) { hideUnderlay(true); beginFrame(); fillRect(0, 0, 1280, 720, rgb(0x000000)); endFrame(); sys::log("parked: black last frame"); }
     finishFrame();
     { struct mallinfo mi = mallinfo(); sys::log("parked: quiet in %d ms, heap used %u MB of %u", int(armTicksToNs(armGetSystemTick() - from) / 1'000'000ULL), unsigned(mi.uordblks >> 20), unsigned(mi.arena >> 20)); }
     sys::parkUntilShown();
@@ -1231,6 +1234,7 @@ int App::run() {
             nros = std::move(fresh); nroIcon = std::move(icons); nroTried = std::move(tried); nroSeen.assign(nros.size(), frameNo); nroName = std::move(names);
             hi = 0;
             for (int k = 0; k < int(nros.size()); k++) if (nros[k].path == focused) hi = k;
+            importHubLaunches();
             refreshCollections();
             nrosLoaded = true;
             hits.clear(); hintHits.clear();

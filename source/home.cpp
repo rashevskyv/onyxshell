@@ -126,7 +126,7 @@ void App::drawTop(float dt) {
     const float ps = pressScale("top"), ar = AV / 2 * ps;
     // ліва капсула: аватар, а коли гра запущена — він і «Грає» (обкладинка) на одній підкладці;
     // «острів» розгортає її праворуч під подію (повідомлення, завантаження оновлення), обкладинка лишається.
-    const bool playing = sys::game::active();
+    const bool playing = playingPill();
     std::string itext; int prog = -1;
     if (islandT > 0) { islandT -= dt; itext = islandMsg; }
     else if (update::status() == update::Downloading) { prog = std::clamp(update::progress(), 0, 100); itext = i18n::fmt("Оновлення · %d%%", prog); }
@@ -242,7 +242,7 @@ void App::drawHints() {
     switch (zone) {
     case ZTop:
         add("B", T("Назад"));
-        if ((topSel == TopPlaying && sys::game::active()) || (topSel == TopKefir && kefirRunning())) { add("X", T("Закрити")); add("A", T("Продовжити")); }
+        if ((topSel == TopPlaying && topShown(TopPlaying)) || (topSel == TopKefir && kefirRunning())) { add("X", T("Закрити")); add("A", T("Продовжити")); }
         else add("A", topSel == TopAvatar ? T("Змінити профіль") : topSel == TopTabs ? T("Вибрати") : T("Відкрити"));
         break;
     case ZModal: add("B", T("Назад")); add("A", "OK"); break;
@@ -535,7 +535,7 @@ void App::drawCard(int tab, int pos, float tx, float ty, float w, float a, bool 
         fillRound(tx+6, ty+6, 26, 26, 7, withA(rgb(0x121212), a*.82f));
         icon(icons::Card, tx+19, ty+19, 19, withA(INK,a));
     }
-    if (card.hb ? activeNro(nros[card.index].path) : isActive(lv(card.index))) {   // запущена — чорна плашка «Грає» знизу, як на Switch 2
+    if (cardActive(card)) {   // запущена — чорна плашка «Грає» знизу, як на Switch 2
         const float k = std::clamp(w / 216.f, .6f, 1.2f), fs = 15 * k, ph = 30 * k;
         const std::string label = T("Грає");
         const float pw = std::min(w - 16 * k, textWidth(label, int(fs), Medium) + 34 * k);

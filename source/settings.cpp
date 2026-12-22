@@ -134,6 +134,11 @@ void App::buildSettings() {
         const char* sizes[3] = { T("Малі"), T("Звичайні"), T("Великі") };
         s.items.push_back(choice(T("Розмір плиток"), sizes[cfg.libSize], [this, relayout](int d) {
             cfg.libSize = (cfg.libSize + d + 3) % 3; relayout(); }, { sizes[0], sizes[1], sizes[2] }, cfg.libSize));
+        endCard(s);
+        const std::vector<std::string> playing{ T("Велика плитка"), T("Значок біля профілю") };
+        s.items.push_back(choice(T("Запущена програма"), playing[cfg.playingTile ? 0 : 1], [this](int d) {
+            if (d % 2) { cfg.playingTile = !cfg.playingTile; markDirty(); refreshCollections(); } }, playing, cfg.playingTile ? 0 : 1,
+            T("Плитка стоїть першою в «Усіх іграх»")));
         sets.push_back(std::move(s));
     }
     // Інтернет

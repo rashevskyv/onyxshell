@@ -236,8 +236,7 @@ Rect App::morphCard(int tab, CardRef c, float x, float y, float s, float dt) {
 
 void App::focusRunning() {
     for (int k = 0; k < int(allCards.size()); k++) {
-        const CardRef r = allCards[k];
-        if (r.hb ? activeNro(nros[r.index].path) : isActive(lv(r.index))) { allCur = k; break; }
+        if (cardActive(allCards[k]) && !isAppSlot(allCards[k])) { allCur = k; break; }
     }
     if (libTab == TabAll) syncSelection();
 }
@@ -313,6 +312,39 @@ void App::touchInAll(const std::string& path) {
     buildAllCards();
 }
 
+// Kefir Hub сам записує, що й коли запустив: розділ — шлях без «sdmc:», у ньому timestamp=<POSIX>. Переносимо новіші за наші.
+// В «Усі ігри» йде лише те, що відкрили після останнього відомого нам запуску: інакше перше ж читання додало б туди всю історію,
+// а прибране вручну поверталося б. Рядок самого Hub пропускаємо: там не час, а такти процесора.
+void App::importHubLaunches() {
+    if (!allHbLoaded) buildAllCards();                     // спершу прочитати наш список: нижче він переписується
+    FILE* f = fopen("sdmc:/config/kefir/playlog.ini", "r");
+    if (!f) return;
+    const u64 now = u64(::time(nullptr));
+    u64 known = 0;
+    for (const auto& [key, t] : launchTimes) known = std::max(known, t);
+    bool times = false, all = false;
+    std::string path;
+    char line[1024];
+    while (fgets(line, sizeof line, f)) {
+        if (line[0] == '[') {
+            const char* e = strrchr(line, ']');
+            path = e ? "sdmc:" + std::string(line + 1, size_t(e - line - 1)) : "";
+            if (path == "sdmc:/hbmenu.nro" || std::none_of(nros.begin(), nros.end(), [&](const auto& n) { return n.path == path && n.name != "Kefir Hub"; })) path.clear();
+            continue;
+        }
+        unsigned long long t = 0;
+        if (path.empty() || sscanf(line, " timestamp = %llu", &t) != 1 || t <= launchTime(path) || t > now + 86400) continue;
+        launchTimes[path] = t; times = true;
+        if (!known || t <= known) continue;
+        std::erase_if(allHb, [&](const auto& e) { return e.first == path; });
+        allHb.push_back({ path, u64(t) }); all = true;
+    }
+    fclose(f);
+    if (times) writeTimes(timesFile, launchTimes);
+    if (all) writeTimes(allFile, allHb);
+    if (times) sys::log("hub launches: imported%s", all ? ", new in all games" : "");
+}
+
 // Y — наступний порядок; діє на всі вкладки. Homebrew не має часу в грі, тож там «Час у грі» — як «Останній запуск».
 void App::cycleSort() {
     static const char* names[] = { "За назвою", "Останній запуск", "Час у грі" };
@@ -347,7 +379,7 @@ void App::buildAllCards() {
     // Без hbmenu.nro кнопки в доці немає — плитка лишається. Пошук і колекції його бачать.
     const bool hideKefir = hasHb && q.empty();
     for (int k = 0; k < int(libOrd.size()); k++)
-        if (!hideKefir || !isKefirForwarder(tiles[view[libOrd[k]]].g)) allCards.push_back({ false, k });
+        if (!hideKefir || !isKefirForwarder(tiles[view[libOrd[k]]].g) || (cfg.playingTile && isActive(libOrd[k]))) allCards.push_back({ false, k });
     std::vector<std::pair<int,u64>> hb;                  // індекс у nros, час
     for (int k = 0; k < int(nros.size()); k++)
         for (const auto& e : allHb)
@@ -364,6 +396,19 @@ void App::buildAllCards() {
         if (cfg.sort == 1 && !a.hb && !b.hb) return a.index < b.index;
         return strcasecmp(cardName(a).c_str(), cardName(b).c_str()) < 0;
     });
+    // Останнє відкрите — завжди перше, за будь-якого порядку; запущене зараз — перше поготів. Час додавання в «Усі ігри»
+    // (when) тут не годиться: рахуємо лише запуски. Обгортка «Onyx Box» і форвардер Kefir Hub місця не забирають.
+    if (q.empty() && !allCards.empty()) {
+        const auto opened = [&](CardRef r) -> u64 {
+            if (isAppSlot(r)) return 0;
+            if (cardActive(r)) return ~0ull;
+            if (r.hb) return launchTime(nros[r.index].path);
+            const auto& g = tiles[view[lv(r.index)]].g;
+            return isKefirForwarder(g) ? 0 : playedAt(g);
+        };
+        const auto it = std::max_element(allCards.begin(), allCards.end(), [&](CardRef a, CardRef b) { return opened(a) < opened(b); });
+        if (opened(*it)) std::rotate(allCards.begin(), it, it + 1);
+    }
     std::vector<std::string> keys;
     keys.reserve(allCards.size());
     for (const auto& r : allCards) keys.push_back(cardKey(r));

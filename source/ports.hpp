@@ -15,7 +15,8 @@ constexpr const char* WOKE     = "onyx:wk";   // прокинулись
 constexpr const char* LOCK     = "onyx:lk";   // зараз засинатимемо: чорний екран поверх усього; після WOKE на ньому з'явиться блокування
 constexpr const char* LOCK_END = "onyx:lh";   // прибрати його або заслінку: гра чи меню вже на екрані
 constexpr const char* COVER    = "onyx:cv";   // плавно накрити екран фоном меню (перехід гра ↔ меню) і відповісти COVERED
-constexpr const char* MENU_BG  = "onyx:bg";   // меню записало новий фон (lock_bg.hpp): перечитати
+constexpr const char* COVER_BLACK = "onyx:ck";   // перед COVER: заслінка чорна, як екран запуску, а не фон меню
+constexpr const char* MENU_BG = "onyx:bg";   // меню записало новий фон (lock_bg.hpp): перечитати
 // приймає ядро
 constexpr const char* HOME_HOLD = "onyx:hh";  // forward system message 21 to the HOME owner
 constexpr const char* SLEEP    = "onyx:slp";

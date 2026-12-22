@@ -348,7 +348,12 @@ private:
     float morphT = 0;
     void startMorph() { morphT = .6f; }
     Rect focusRect{};                                     // екранний квадрат вибраної плитки
-    bool topShown(int item) const { return item == TopPlaying ? sys::game::active() : item == TopKefir ? hasHb : true; }
+    // Те, що запущено, показуємо капсулою біля аватара або (cfg.playingTile) першою плиткою в «Усіх іграх». Плитки немає
+    // (пошук, .nro не зі списку) — лишається капсула.
+    bool playingPill() const {
+        return sys::game::active() && !(cfg.playingTile && std::any_of(allCards.begin(), allCards.end(), [&](CardRef c) { return cardActive(c) && !isAppSlot(c); }));
+    }
+    bool topShown(int item) const { return item == TopPlaying ? playingPill() : item == TopKefir ? hasHb : true; }
     void topMove(int dir) {                               // стіком між пунктами; приховані пропускаються
         const bool dock = topSel >= TopAlbum;              // дві групи: верхній рядок і док; ← → не перескакують між ними
         const int lo = dock ? TopAlbum : TopAvatar, hi = dock ? TopPower : TopTabs;
@@ -531,6 +536,8 @@ private:
     // «Усі ігри»: ігри системи + homebrew, доданий вручну (+ → «Додати в Усі ігри»). allHb — шлях .nro і час додавання
     // чи останнього запуску з меню: за ним homebrew стоїть серед ігор у сортуванні «Нещодавні».
     int allCur = 0;
+    bool cardActive(CardRef c) const { return c.hb ? activeNro(nros[c.index].path) : isActive(lv(c.index)); }
+    bool isAppSlot(CardRef c) const { return !c.hb && tiles[view[lv(c.index)]].g.id == sys::kAppSlotId; }   // «Onyx Box» — обгортка, а не програма
     std::vector<CardRef> allCards;
     std::vector<std::string> allKeys;                     // ключі allCards з минулої збірки: щоб курсор лишався на тій самій картці
     std::vector<std::pair<std::string,u64>> allHb;
@@ -543,6 +550,7 @@ private:
     // Час останнього запуску з меню: ключ — шлях .nro або «G <id гри>» (файл nrotimes.txt)
     std::unordered_map<std::string,u64> launchTimes;
     void loadLaunchTimes();
+    void importHubLaunches();                             // homebrew, запущене з Kefir Hub, — теж у «Останній запуск»
     void touchLaunch(const std::string& key);             // щойно запущено — запам'ятати час
     u64 launchTime(const std::string& key) const;
     static std::string gameKey(u64 id) { char b[20]; snprintf(b, sizeof b, "G %016llX", (unsigned long long)id); return b; }
@@ -593,7 +601,8 @@ private:
     void wantNroCover(int i);
     void pumpCovers();
     void writeLockBg();                                   // кадр вибраного фону — туди ж
-    bool resuming = false;                                // ідемо в гру (запуск чи повернення): чекаємо, поки оверлей накриє екран
+    bool launching = false;                               // меню завмирає через запуск: park() лишає по собі чорний кадр
+    bool resuming = false;                               // ідемо в гру (запуск чи повернення): чекаємо, поки оверлей накриє екран
     void resumeGame();
     void writeLockCard();                                 // обкладинка й назва гри — для екрана блокування в onyxoverlay
     u64 bgCoverFor = 0, bgCoverGame = 0; bool bgCoverAsked = false; float bgCoverAt = 0;   // фон «Обкладинка гри»
