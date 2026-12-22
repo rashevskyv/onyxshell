@@ -58,7 +58,7 @@ void App::keyGlyph(const std::string& k, float& x, float y, bool measureOnly, fl
     Color dark = rgb(0x000000);
     if (k == "+") { line(x + w / 2 - 5.5f, cy, x + w / 2 + 5.5f, cy, 2.2f, dark); line(x + w / 2, cy - 5.5f, x + w / 2, cy + 5.5f, 2.2f, dark); }
     else if (k == "−") line(x + w / 2 - 5.5f, cy, x + w / 2 + 5.5f, cy, 2.2f, dark);
-    else textCentered(k, 13, Semi, x + w / 2, cy, dark);
+    else letterCentered(k, 13, Semi, x + w / 2, cy, dark);
     x += w;
 }
 
@@ -202,7 +202,8 @@ void App::drawDock() {
                 const auto jpg = sys::nroIconJpg("sdmc:/hbmenu.nro");
                 if (!jpg.empty()) covers::request(kKefirIconKey, jpg);
             }
-            if (kefirIcon) { const float s = 40 * pressScale(keys[k]); image(kefirIcon, cx - s / 2, Y - s / 2, s, s, 10, 1.f); }
+            // Значок — круг діаметром 199 з 256 точок на темно-зеленому тлі: беремо лише круг (196 — без зеленої облямівки) і на 20 % більшим
+            if (kefirIcon) imageCircle(kefirIcon, cx, Y, 19 * pressScale(keys[k]), 196.f / 256);
             else icon(ico[k], cx, Y, 32 * pressScale(keys[k]), INK);
         } else
         icon(ico[k], cx, Y, 32 * pressScale(keys[k]), INK);

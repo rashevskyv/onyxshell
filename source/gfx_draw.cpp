@@ -86,6 +86,18 @@ void textCentered(const std::string& s, int size, Weight w, float cx, float cy, 
     textMid(s, size, w, cx, cy, c, Center, 0);
 }
 
+// Літера рівно по центру (кнопки-підказки). fontstash округлює місце гліфа вниз (floorf), тому дрібна літера стояла до пікселя
+// лівіше й нижче центру. Тут гліф малюємо з цілої точки 0,0, а дробовий зсув робить матриця: вона нічого не округлює.
+void letterCentered(const std::string& s, int size, Weight w, float cx, float cy, Color c) {
+    setFont(size, w);
+    nvgTextAlign(vg, NVG_ALIGN_BASELINE | NVG_ALIGN_LEFT);
+    nvgFillColor(vg, C(c));
+    nvgSave(vg);
+    nvgTranslate(vg, cx - nvgTextBounds(vg, 0, 0, s.c_str(), nullptr, nullptr) / 2, cy + size * 0.3535f);
+    nvgText(vg, 0, 0, s.c_str(), nullptr);
+    nvgRestore(vg);
+}
+
 // ---------- фігури ----------
 void fillRect(float x, float y, float w, float h, Color c) {
     if (w <= 0 || h <= 0 || c.a == 0) return;
@@ -235,6 +247,13 @@ void imageFill(const Image& img, float x, float y, float w, float h, float radiu
     nvgBeginPath(vg);
     if (radius > 0) nvgRoundedRect(vg, x, y, w, h, radius); else nvgRect(vg, x, y, w, h);
     nvgFillPaint(vg, p); nvgFill(vg);
+}
+
+void imageCircle(const Image& img, float cx, float cy, float r, float part) {
+    if (!img || r <= 0) return;
+    const float s = 2 * r / part;
+    NVGpaint p = nvgImagePattern(vg, cx - s / 2, cy - s / 2, s, s, 0, img.id, 1.f);
+    nvgBeginPath(vg); nvgCircle(vg, cx, cy, r); nvgFillPaint(vg, p); nvgFill(vg);
 }
 
 void imageCover(const Image& img, float alpha) {

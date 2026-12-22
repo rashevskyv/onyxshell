@@ -52,6 +52,7 @@ void beginFrame();
     std::string ellipsize(const std::string& s, int size, Weight w, int maxw);
     void textMid(const std::string& s, int size, Weight w, float x, float cy, Color c, Align a = Left, int maxw = 0);   // cy — центр рядка
     void textCentered(const std::string& s, int size, Weight w, float cx, float cy, Color c);   // точно по центру видимих літер
+    void letterCentered(const std::string& s, int size, Weight w, float cx, float cy, Color c);   // те саме без округлення до пікселя
 
     void fillRect(float x, float y, float w, float h, Color c);
     void fillRound(float x, float y, float w, float h, float r, Color c);
@@ -77,7 +78,8 @@ void beginFrame();
     void  updateImage(const Image& img, const uint8_t* rgba);
     void  freeImage(Image& img);
     void  image(const Image& img, float x, float y, float w, float h, float radius = 0, float alpha = 1);
-    void  imageCover(const Image& img, float alpha = 1);                                   // на весь екран
+    void  imageCircle(const Image& img, float cx, float cy, float r, float part);           // круг із середини картинки: part — частка її ширини
+    void  imageCover(const Image& img, float alpha = 1);                                  // на весь екран
     void  imageFill(const Image& img, float x, float y, float w, float h, float radius, float alpha = 1);   // заповнити рамку з обрізанням, як cover
     // Мініатюра, намальована в окрему текстуру (до beginFrame, не всередині кадру): спершу under — шейдер на всю текстуру,
     // потім draw — NanoVG у координатах екрана 1280×720. Текстура з mip-рівнями, тож у малій картці без «драбинок».
