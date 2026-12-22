@@ -602,7 +602,7 @@ private:
     void wantNroCover(int i);
     void pumpCovers();
     void writeLockBg();                                   // кадр вибраного фону — туди ж
-    bool launching = false;                               // меню завмирає через запуск: park() лишає по собі чорний кадр
+    bool launching = false;                               // меню завмирає через запуск чи повернення в гру: park() лишає по собі чорний кадр
     bool resuming = false;                               // ідемо в гру (запуск чи повернення): чекаємо, поки оверлей накриє екран
     void resumeGame();
     void writeLockCard();                                 // обкладинка й назва гри — для екрана блокування в onyxoverlay

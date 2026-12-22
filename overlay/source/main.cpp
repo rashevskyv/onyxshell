@@ -1318,7 +1318,7 @@ void drawLaunch(float dt) {
 struct LockUi {
     bool on = false, out = false;
     bool plain = false, in = false;               // plain — лише фон меню: заслінка переходу гра ↔ меню; in — ще проявляється
-    bool black = false;                           // заслінка перед запуском — чорна: далі одразу чорний екран запуску
+    bool black = false;                           // заслінка між грою й меню — чорна; фон меню лишається тільки після розблокування
     bool grab = false;                            // кнопки забрано в гри чи меню
     float a = 1;                                  // прозорість, коли проявляється чи зникає
     int n = 0; u64 key = 0;                       // скільки разів поспіль натиснуто ту саму кнопку
@@ -1498,11 +1498,11 @@ int main(int argc, char** argv) {
     { const bool ok = osnd::init(); osnd::g_enabled = soundsOn(); olog("sounds %s", ok ? "ok" : "off"); }
     const u64 started = armGetSystemTick(); bool guardReset = false;
 
-    ports::Port pPanel, pPower, pToast, pCopy, pQuiet, pWoke, pBtSync, pLock, pLockEnd, pCover, pCoverBlack, pMenuBg;   // сигнали — source/ports.hpp
+    ports::Port pPanel, pPower, pToast, pCopy, pQuiet, pWoke, pBtSync, pLock, pLockEnd, pCover, pMenuBg;   // сигнали — source/ports.hpp
     const std::pair<ports::Port*, const char*> allPorts[] = {
         { &pPanel, ports::PANEL }, { &pPower, ports::POWER }, { &pToast, ports::TOAST }, { &pCopy, ports::TRANSFER },
         { &pQuiet, ports::QUIET }, { &pWoke, ports::WOKE }, { &pBtSync, ports::BT_SYNC }, { &pLock, ports::LOCK }, { &pLockEnd, ports::LOCK_END },
-        { &pCover, ports::COVER }, { &pCoverBlack, ports::COVER_BLACK }, { &pMenuBg, ports::MENU_BG } };
+        { &pCover, ports::COVER }, { &pMenuBg, ports::MENU_BG } };
     for (auto& [port, name] : allPorts) if (const Result rc = port->open(name); R_FAILED(rc)) olog("port %s: 0x%X", name, rc);
 
     padConfigureInput(8, HidNpadStyleSet_NpadStandard | HidNpadStyleTag_NpadSystemExt);
@@ -1685,7 +1685,6 @@ int main(int argc, char** argv) {
         }
         if (pMenuBg.knocked()) lockLoad();
         if (pCover.knocked()) {
-            const bool black = pCoverBlack.knocked();             // ядро стукає сюди раніше, ніж у COVER, тож сигнал уже тут
             if (!gfxOk) { gfxOk = gfx::init(); olog("gfx init: %s%s%s", gfxOk ? "ok" : "FAILED at ", gfx::g_why, gfx::g_fullLayer ? " (applet layer)" : ""); }
             if (gfxOk && (!lk.on || lk.plain || lk.out)) {        // поверх екрана блокування накривати нічого, хіба що він уже зникає
                 if (lk.on && !lk.plain) { const float a = lk.a; lockEnd(); lk.on = true; lk.a = a; }
@@ -1693,8 +1692,7 @@ int main(int argc, char** argv) {
                 if (lui.on) { lui.on = false; launchHide(); }
                 gfx::setLayerFull(false);
                 if (!lk.on) lk.a = 0;                             // попередня ще зникає — продовжуємо з її прозорості
-                lk.on = lk.plain = lk.in = true; lk.out = false; lk.at = now; lk.black = black;
-                olog("cover: %s", black ? "black" : "menu background");
+                lk.on = lk.plain = lk.in = true; lk.out = false; lk.at = now; lk.black = true;
             } else {
                 // Розблоковано, а меню ще стартує: лишається сам фон
                 if (lk.on && !lk.plain && lk.n >= 3) { lockEnd(); lk.on = lk.plain = true; lk.at = now; lockShow(); }

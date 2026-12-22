@@ -1086,7 +1086,7 @@ void App::park() {
     bg::pause();
     soundsReady();
     snd::shutdown();
-    // Запускаємо програму: останній кадр меню — чорний. Його видно між екраном запуску й першим кадром програми
+    // Ідемо в програму: останній кадр меню — чорний. Його видно між заслінкою й першим кадром програми
     if (std::exchange(launching, false) && gfx::ready()) { hideUnderlay(true); beginFrame(); fillRect(0, 0, 1280, 720, rgb(0x000000)); endFrame(); sys::log("parked: black last frame"); }
     finishFrame();
     { struct mallinfo mi = mallinfo(); sys::log("parked: quiet in %d ms, heap used %u MB of %u", int(armTicksToNs(armGetSystemTick() - from) / 1'000'000ULL), unsigned(mi.uordblks >> 20), unsigned(mi.arena >> 20)); }

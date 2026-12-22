@@ -917,11 +917,7 @@ static void handleCommand(const Msg& m) {
         AccountUid uid{}; uid.uid[0] = m.b; uid.uid[1] = m.c;
         const int res = createGame(m.a, uid);
         reply(u64(s64(res)));
-        if (res > 0) {                                           // до першого кадру програми — чорне, а не фон меню
-            closeUiFor(AfterStart);
-            ports::knock(ports::COVER_BLACK);
-            coverAndClose();
-        }
+        if (res > 0) { closeUiFor(AfterStart); coverAndClose(); }
         break;
     }
     case ResumeGame:
