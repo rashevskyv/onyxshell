@@ -25,6 +25,7 @@
 #include <malloc.h>
 #include "homeipc.hpp"
 #include "uiport.hpp"
+#include "ukrpatch.hpp"
 
 namespace sys {
 // обмін з ядром onyxcore (реалізація — нижче, біля game)
@@ -561,7 +562,12 @@ std::string languageName(u64 code) {
         "Французька (Канада)", "Іспанська (Латинська Америка)", "Китайська (спрощена)", "Китайська (традиційна)",
         "Португальська (Бразилія)" };
     SetLanguage l;
-    if (okSet && R_SUCCEEDED(setMakeLanguage(code, &l)) && l < SetLanguage_Total) return T(names[l]);
+    if (okSet && R_SUCCEEDED(setMakeLanguage(code, &l)) && l < SetLanguage_Total) {
+        static const bool ru = ukrpatch::installed("EUru"), us = ukrpatch::installed("USen"), gb = ukrpatch::installed("EUen");
+        if (l == SetLanguage_RU && ru) return T("Українська замість російської");
+        if ((l == SetLanguage_ENUS && us) || (l == SetLanguage_ENGB && gb)) return T("Українська замість англійської");
+        return T(names[l]);
+    }
     char b[9] = {}; memcpy(b, &code, 8); return b;
 }
 
