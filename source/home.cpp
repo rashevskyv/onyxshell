@@ -196,7 +196,7 @@ void App::drawDock() {
     for (int k = 0; k < n; k++) {
         const float cx = x0 + P + k * B + B / 2;
         dockX[items[k]] = cx;
-        if (items[k] == TopKefir && kefir) {                  // справжній значок Kefir Hub (кольоровий) замість літери
+        if (items[k] == TopKefir && kefir && !cfg.kefirLetter) {                 // справжній значок Kefir Hub (кольоровий) замість літери
             if (!kefirIconTried) {
                 kefirIconTried = true;
                 const auto jpg = sys::nroIconJpg("sdmc:/hbmenu.nro");
@@ -535,12 +535,12 @@ void App::drawCard(int tab, int pos, float tx, float ty, float w, float a, bool 
         fillRound(tx+6, ty+6, 26, 26, 7, withA(rgb(0x121212), a*.82f));
         icon(icons::Card, tx+19, ty+19, 19, withA(INK,a));
     }
-    if (cardActive(card) && !LibraryScroll::textCells()) {   // (у виглядах з текстом «Грає» пише drawCellText) запущена — чорна плашка «Грає» знизу, як на Switch 2
+    if (cardActive(card) && w >= 90) {                        // (на дрібних значках списку «Грає» пише drawCellText) запущена — чорна плашка «Грає» знизу, як на Switch 2
         const float k = std::clamp(w / 216.f, .6f, 1.2f), fs = 15 * k, ph = 30 * k;
         const std::string label = T("Грає");
         const float pw = std::min(w - 16 * k, textWidth(label, int(fs), Medium) + 34 * k);
         fillRound(tx + (w - pw) / 2, ty + w - ph - 10 * k, pw, ph, ph / 2, withA(rgb(0x000000), a * .78f));
-        textCentered(label, int(fs), Medium, tx + w / 2, ty + w - ph / 2 - 10 * k, withA(INK, a));
+        textCentered(label, int(fs), Medium, tx + w / 2, ty + w - ph / 2 - 10 * k, withA(rgb(C_BAT_CHARGE), a));
     }
     if (ring) gameRing(tx, ty, w, w, r, a, focusKey, dt);
 }
@@ -568,16 +568,19 @@ void App::drawCellText(CardRef c, const Rect& cell, float a, bool focused) {
     const float cy = cell.y + cell.h / 2, x = cell.x + L::tile + 2 * L::pad + 6, right = cell.x + cell.w - 16;
     const Color name = withA(INK, a), sub = withA(focused ? INK2 : INK3, a);
     if (L::view == L::List) {                                 // ліворуч назва й файл, праворуч версія, розмір і автор
-        const std::string top = joinDots({ active ? T("Грає") : "", in.version, in.stat });
-        const float half = cell.h * .17f, rw = std::min(360.f, float(std::max(textWidth(top, 15, Medium), textWidth(in.author, 14, Medium))));
+        const std::string top = joinDots({ in.version, in.stat }), play = !active ? "" : top.empty() ? T("Грає") : std::string(T("Грає")) + "  ·  ";
+        const float half = cell.h * .17f, topW = std::min(260.f, float(textWidth(top, 15, Medium))), playW = textWidth(play, 15, Semi);
+        const float rw = std::max(topW + playW, std::min(360.f, float(textWidth(in.author, 14, Medium))));
         const int lw = int(right - rw - 24 - x);
         textMid(cardName(c), 18, Semi, x, in.file.empty() ? cy : cy - half, name, Left, lw);
         textMid(in.file, 14, Medium, x, cy + half, sub, Left, lw);
-        textMid(top, 15, Medium, right, in.author.empty() ? cy : cy - half, withA(active ? INK : INK2, a), Right, 360);
+        const float ty = in.author.empty() ? cy : cy - half;
+        textMid(top, 15, Medium, right, ty, withA(active ? INK : INK2, a), Right, 260);
+        if (active) textMid(play, 15, Semi, right - topW - playW, ty, withA(rgb(C_BAT_CHARGE), a));
         textMid(in.author, 14, Medium, right, cy + half, sub, Right, 360);
         return;
     }
-    const std::string lines[] = { cardName(c), in.author, joinDots({ active ? T("Грає") : "", in.version, in.stat }), in.file };
+    const std::string lines[] = { cardName(c), in.author, joinDots({ in.version, in.stat }), in.file };
     const int n = int(std::count_if(std::begin(lines), std::end(lines), [](const auto& s) { return !s.empty(); }));
     const float pitch = std::min(28.f, L::tile / 4);
     float y = cy - pitch * (n - 1) / 2;
@@ -645,15 +648,7 @@ void App::drawLibRow(int tab, float dx, float a0, bool live, float dt) {
         const std::string& name = cardName(cardAt(tab, cur));
         const float maxW = 1280 - 2 * EDGE, tw = std::min(maxW, float(textWidth(name, 22, Medium)));
         const float cx = std::clamp(rc[cur].x + rc[cur].w / 2, EDGE + tw / 2, 1280 - EDGE - tw / 2);
-        const bool info = L::view == L::RowInfo;
-        text(name, 22, Medium, cx - tw / 2, bottom - big - (info ? 68 : 42) + (1 - libGrowA) * 4, withA(INK, a0 * libGrowA), Left, int(maxW));
-        if (info) {
-            const CardInfo in = cardInfo(cardAt(tab, cur));
-            const std::string s = joinDots({ in.version, in.author, in.file, in.stat });
-            const float iw = std::min(maxW, float(textWidth(s, 16, Medium)));
-            const float ix = std::clamp(rc[cur].x + rc[cur].w / 2, EDGE + iw / 2, 1280 - EDGE - iw / 2);
-            textMid(s, 16, Medium, ix - iw / 2, bottom - big - 26, withA(INK2, a0 * libGrowA), Left, int(maxW) + 1);
-        }
+        text(name, 22, Medium, cx - tw / 2, bottom - big - 42 + (1 - libGrowA) * 4, withA(INK, a0 * libGrowA), Left, int(maxW));
     }
     for (int i = 0; i < n; i++) {                             // сусіди за краєм екрана — наперед, щоб при гортанні вже були
         const Rect& r = rc[i];
@@ -793,7 +788,7 @@ void App::resumeGame() {
     if (resuming) return;
     writeLockBg();
     sys::game::resume();
-    resuming = true;
+    resuming = launching = true;
 }
 
 void App::writeLockCard() {

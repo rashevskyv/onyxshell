@@ -107,7 +107,7 @@ namespace {
 // Розкладка — код вигляду без розміру (див. LibraryScroll::configure): 100 — горизонтально, десятки — nRows
 struct Layout { const char* name; int code; };
 constexpr Layout LAYOUTS[] = { { "1 ряд", 110 }, { "2 ряди", 120 }, { "3 ряди", 130 }, { "Сітка", 10 },
-                               { "Список", 40 }, { "Деталі", 50 }, { "hbmenu", 140 } };
+                               { "Список", 40 }, { "Деталі", 50 } };
 constexpr int NLAYOUTS = int(std::size(LAYOUTS));
 enum : int { OptOwn, OptLayout, OptSize = OptLayout + NLAYOUTS, OptBg = OptSize + 3, OptBgReset };
 int layoutOf(int code) {
@@ -407,12 +407,13 @@ void App::buildAllCards() {
         if (cfg.sort == 1 && !a.hb && !b.hb) return a.index < b.index;
         return strcasecmp(cardName(a).c_str(), cardName(b).c_str()) < 0;
     });
-    // Останнє відкрите — завжди перше, за будь-якого порядку; запущене зараз — перше поготів. Час додавання в «Усі ігри»
+    // Останнє відкрите (cfg.lastFirst) — перше за будь-якого порядку; запущене зараз — перше поготів. Час додавання в «Усі ігри»
     // (when) тут не годиться: рахуємо лише запуски. Обгортка «Onyx Box» і форвардер Kefir Hub місця не забирають.
-    if (q.empty() && !allCards.empty()) {
+    if (q.empty() && !allCards.empty() && (cfg.lastFirst || cfg.playingTile)) {
         const auto opened = [&](CardRef r) -> u64 {
             if (isAppSlot(r)) return 0;
             if (cardActive(r)) return ~0ull;
+            if (!cfg.lastFirst) return 0;
             if (r.hb) return launchTime(nros[r.index].path);
             const auto& g = tiles[view[lv(r.index)]].g;
             return isKefirForwarder(g) ? 0 : playedAt(g);

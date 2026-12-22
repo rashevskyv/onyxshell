@@ -18,18 +18,17 @@ struct LibraryScroll {
     static inline float tile = 168, gap = 24, step = 216, first = 172;   // step — крок рядка (вертикально) чи стовпця (горизонтально)
     static constexpr float rowGrow = 256.f / 216.f;     // один рядок: вибрана більша, як на колишньому головному екрані
     // Вигляди з подробицями (файл, версія, автор), як у Kefir Hub. Клітинка cellW × cellH, у ній зліва значок tile × tile
-    // з полем pad і текст; у RowInfo — звичайний ряд плиток, а подробиці під назвою.
-    enum View { Tiles, List, Details, RowInfo };
+    // з полем pad і текст.
+    enum View { Tiles, List, Details };
     static inline View view = Tiles;
     static inline float cellW = 168, cellH = 168, pad = 0;
     static bool textCells() { return view == List || view == Details; }
 
-    // nRows: горизонтально 1–3 — рядки, 4 — RowInfo; вертикально 4 — List, 5 — Details, решта — сітка
+    // nRows: горизонтально 1–3 — рядки; вертикально 4 — List, 5 — Details, решта — сітка
     static void configure(bool horiz, int nRows, int size) {
         horizontal = horiz;
         size = std::clamp(size, 0, 2);
-        view = horiz ? (nRows == 4 ? RowInfo : Tiles) : nRows == 4 ? List : nRows == 5 ? Details : Tiles;
-        if (view == RowInfo) nRows = 1;
+        view = horiz ? Tiles : nRows == 4 ? List : nRows == 5 ? Details : Tiles;
         pad = 0;
         if (textCells()) {
             static constexpr float listH[3] = { 56, 70, 84 }, icon[3] = { 92, 116, 140 };
@@ -61,7 +60,7 @@ struct LibraryScroll {
             // блок рядків — по центру видимої зони; в одному рядку плитка стоїть ближче до низу, назва — над нею
             const float rowH = tile + 40, block = rows * rowH - 40 + 30;
             // один ряд: блок «назва + збільшена вибрана плитка» — рівно посередині між верхнім рядком і доком
-            const float rowBlock = tile * rowGrow + (view == RowInfo ? 88 : 62), rowBottom = (barBottom + bottom) / 2 + rowBlock / 2;
+            const float rowBlock = tile * rowGrow + 62, rowBottom = (barBottom + bottom) / 2 + rowBlock / 2;
             first = rows == 1 ? rowBottom - tile : barBottom + std::max(14.f, (bottom - barBottom - block) / 2);   // 2–3 ряди — теж рівно між верхнім рядком і доком
         }
         cellW = cellH = tile;
