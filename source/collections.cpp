@@ -189,7 +189,7 @@ void App::drawLookSheet(float a) {
     fillRound(tx, ty, 46, 28, 14, mix(rgb(C_TRACK), accent(), lookKnob));
     fillCircle(tx + 14 + 18 * lookKnob, ty + 14, 11, mix(INK, knobOn(), lookKnob));
     hits.push_back({ { tx - 22 - ownW, ty - 10, 68 + ownW, 48 }, HOpt, 0, 0 });
-    if (lookRow == 0) shimmerStroke(1.f, tx - 7, ty - 7, 60, 42, [&] { nvgRoundedRect(vg, tx - 7 + FOCUS_W / 2, ty - 7 + FOCUS_W / 2, 60 - FOCUS_W, 42 - FOCUS_W, 21 - FOCUS_W / 2); });
+    if (lookRow == 0) shimmerStroke(1.f, tx - 7, ty - 7, 60, 42, 21);
     // ряди-сегменти
     auto seg = [&](int row, float cy, const char* label, const std::vector<const char*>& names, int sel, int first) {
         textMid(T(label), 17, Medium, X + PAD, cy, INK2);
@@ -205,8 +205,7 @@ void App::drawLookSheet(float a) {
             hits.push_back({ { bx, cy - SEG / 2, bw, SEG }, HOpt, first + k, 0 });
             k++;
         }
-        if (lookRow == row) shimmerStroke(1.f, sx - 5, cy - SEG / 2 - 5, sw + 10, SEG + 10, [&] {
-            nvgRoundedRect(vg, sx - 5 + FOCUS_W / 2, cy - SEG / 2 - 5 + FOCUS_W / 2, sw + 10 - FOCUS_W, SEG + 10 - FOCUS_W, SEG / 2 + 5 - FOCUS_W / 2); });
+        if (lookRow == row) shimmerStroke(1.f, sx - 5, cy - SEG / 2 - 5, sw + 10, SEG + 10, SEG / 2 + 5);
     };
     std::vector<const char*> layouts;
     for (const auto& l : LAYOUTS) layouts.push_back(l.name);
@@ -234,8 +233,7 @@ void App::drawLookSheet(float a) {
             const float x2 = nx + textWidth(T("Як усюди"), 16, Semi) + 12;
             textMid(name, 16, Medium, x2, cy, INK3, Left, int(right - x2));
         }
-        if (lookRow == 3) shimmerStroke(1.f, sx - 5, cy - SEG / 2 - 5, sw + 10, SEG + 10, [&] {
-            nvgRoundedRect(vg, sx - 5 + FOCUS_W / 2, cy - SEG / 2 - 5 + FOCUS_W / 2, sw + 10 - FOCUS_W, SEG + 10 - FOCUS_W, SEG / 2 + 5 - FOCUS_W / 2); });
+        if (lookRow == 3) shimmerStroke(1.f, sx - 5, cy - SEG / 2 - 5, sw + 10, SEG + 10, SEG / 2 + 5);
     }
     nvgRestore(vg);
 }

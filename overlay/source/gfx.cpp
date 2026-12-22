@@ -552,13 +552,10 @@ void roundStroke(float x, float y, float w, float h, float r, float t, Col c) {
     }
 }
 
-// Обвідка з переливом (рамка фокуса, як на Switch 2): основний градієнт c0 → c1 уздовж (dx, dy), поверх — відблиск h0 → h1
-// упоперек, з прозорістю ha. Те саме, що два градієнтні штрихи в оболонці (App::shimmerStroke).
-void roundStrokeShimmer(float x, float y, float w, float h, float r, float t, Col c0, Col c1, Col h0, Col h1, float ha, float dx, float dy) {
+// Рамка фокуса з колесом кольорів, як на Switch 2. Те саме, що App::shimmerStroke в оболонці.
+void roundStrokeShimmer(float x, float y, float w, float h, float r, float t, const style::Wheel& wheel) {
     r = std::min(r, std::min(w, h) / 2);
-    const float cx = x + w / 2, cy = y + h / 2, l2 = std::max(1.f, dx * dx + dy * dy);
-    const float px2 = -dy * w / h, py2 = dx * h / w, m2 = std::max(1.f, px2 * px2 + py2 * py2);
-    auto mixc = [](Col a, Col b, float k) { k = clamp01(k); return Col{ a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, a.a + (b.a - a.a) * k }; };
+    const float cx = x + w / 2, cy = y + h / 2;
     const int x0 = std::max(0, int(x) - 1), y0 = std::max(0, int(y) - 1);
     const int x1 = std::min(W, int(x + w) + 2), y1 = std::min(H, int(y + h) + 2);
     for (int py = y0; py < y1; py++) {
@@ -569,10 +566,8 @@ void roundStrokeShimmer(float x, float y, float w, float h, float r, float t, Co
             const float d = roundDist(px + .5f, py + .5f, x, y, w, h, r);
             const float cov = clamp01(.5f - d) * clamp01(d + t + .5f);
             if (cov <= 0) continue;
-            const float ux = px + .5f - cx, uy = py + .5f - cy;
-            blend(px, py, mixc(c0, c1, .5f + (ux * dx + uy * dy) / l2 * .5f), cov);
-            Col hc = mixc(h0, h1, .5f + (ux * px2 + uy * py2) / m2 * .5f); hc.a *= ha;
-            blend(px, py, hc, cov);
+            const auto c = wheel.at(style::Wheel::pos((px + .5f - cx) / (w / 2), (py + .5f - cy) / (h / 2)));
+            blend(px, py, Col{ c.r / 255, c.g / 255, c.b / 255, 1 }, cov);
         }
     }
 }

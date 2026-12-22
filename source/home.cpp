@@ -144,7 +144,7 @@ void App::drawTop(float dt) {
     else { fillCircle(acx, acy, ar, rgb(C_ROW_HI)); textCentered(firstLetter(uname), 18, Semi, acx, acy, INK); }
     if (topOn(TopAvatar)) {
         const float fr = ar + RING + 4 + FOCUS_W;
-        shimmerStroke(1.f, acx - fr, acy - fr, 2 * fr, 2 * fr, [&] { nvgCircle(vg, acx, acy, fr - FOCUS_W / 2); });
+        shimmerStroke(1.f, acx - fr, acy - fr, 2 * fr, 2 * fr, fr);
     }
     hits.push_back({ { acx - AV / 2 - 8, acy - AV / 2 - 8, AV + 16, AV + 16 }, HTopItem, TopAvatar, 0 });
     if (users.size() > 1 && curUser >= 0) {                  // кілька профілів: ім'я під аватаром і стрілка — видно, що профіль можна змінити
@@ -209,7 +209,7 @@ void App::drawDock() {
         icon(ico[k], cx, Y, 32 * pressScale(keys[k]), INK);
         if (topOn(items[k])) {
             const float fr = H / 2 - 4 + FOCUS_W;
-            shimmerStroke(1.f, cx - fr, Y - fr, 2 * fr, 2 * fr, [&] { nvgCircle(vg, cx, Y, fr - FOCUS_W / 2); });
+            shimmerStroke(1.f, cx - fr, Y - fr, 2 * fr, 2 * fr, fr);
         }
         hits.push_back({ { cx - B / 2, Y - H / 2, B, H }, HTopItem, items[k], 0 });
     }
@@ -228,7 +228,7 @@ float App::drawPlaying(float x, float cy, float labelA) {
     if (labelA > .01f) textMid(T("Грає"), 19, Semi, x + H / 2 + C / 2 + 10, cy, withA(rgb(C_BAT_CHARGE), labelA));
     if (topOn(TopPlaying)) {
         const float g = 4 + FOCUS_W, fx = sx - g, fy = cy - sh / 2 - g, fw = sw + 2 * g, fh = sh + 2 * g;
-        shimmerStroke(1.f, fx, fy, fw, fh, [&] { nvgRoundedRect(vg, fx + FOCUS_W / 2, fy + FOCUS_W / 2, fw - FOCUS_W, fh - FOCUS_W, fh / 2 - FOCUS_W / 2); });
+        shimmerStroke(1.f, fx, fy, fw, fh, fh / 2);
     }
     hits.push_back({ { x, cy - H / 2, w, H }, HTopItem, TopPlaying, 0 });
     return w;
@@ -456,7 +456,7 @@ void App::drawLibrary(float dt) {
         resetScissor();
         if (const float ra = topOn(TopTabs) ? 1.f : tabMoveA; ra > .01f) {   // фокус стіком чи переміщення — та сама переливна рамка, по вибраній вкладці
             const float g = 3 + FOCUS_W, fx = std::max(left, sx) - g, fw = std::min(left + width, sx + sw) - std::max(left, sx) + 2 * g, fy = y + P - g, fh = sh + 2 * g;
-            shimmerStroke(ra, fx, fy, fw, fh, [&] { nvgRoundedRect(vg, fx + FOCUS_W / 2, fy + FOCUS_W / 2, fw - FOCUS_W, fh - FOCUS_W, fh / 2 - FOCUS_W / 2); });
+            shimmerStroke(ra, fx, fy, fw, fh, fh / 2);
         }
         // L і R на мить яскравішають, коли ними перемикають вкладку; де нема куди перейти — ледь видно
         auto bumper = [&](float bx, const char* label, int dest) {

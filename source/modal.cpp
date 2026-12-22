@@ -89,7 +89,7 @@ void App::drawGameCard(float a) {
 
     float rt[5] = {};
     if (drawButtonBar(x, y + bodyH, W, BAR, a, rt))
-        shimmerStroke(a, rt[0], rt[1], rt[2], rt[3], [&] { nvgRoundedRect(vg, rt[0] + FOCUS_W / 2, rt[1] + FOCUS_W / 2, rt[2] - FOCUS_W, rt[3] - FOCUS_W, rt[4] - FOCUS_W / 2); });
+        shimmerStroke(a, rt[0], rt[1], rt[2], rt[3], rt[4]);
     nvgRestore(vg);
 }
 
@@ -286,7 +286,7 @@ void App::drawModal() {
         nvgGlobalAlpha(vg, 1);
         textMid(back, 13, Regular, gx + 8, cy + 10, withA(INK3, a));
     } else if (n) ring = drawButtonBar(x, y + H - BAR, W, BAR, a, rt);
-    if (ring) shimmerStroke(a, rt[0], rt[1], rt[2], rt[3], [&] { nvgRoundedRect(vg, rt[0] + FOCUS_W / 2, rt[1] + FOCUS_W / 2, rt[2] - FOCUS_W, rt[3] - FOCUS_W, rt[4] - FOCUS_W / 2); });   // перелив, як скрізь
+    if (ring) shimmerStroke(a, rt[0], rt[1], rt[2], rt[3], rt[4]);   // перелив, як скрізь
     nvgRestore(vg);
 }
 

@@ -417,7 +417,7 @@ void App::drawSettings(float dt) {
     text(T("Налаштування"), 24, Semi, EDGE + 4, 46 + slide, INK);
     auto focusRect = [&](float x, float y, float w, float h, float r) {      // переливна рамка, як скрізь
         const float g = 6;
-        shimmerStroke(1.f, x - g, y - g, w + 2 * g, h + 2 * g, [&] { nvgRoundedRect(vg, x - g + FOCUS_W / 2, y - g + FOCUS_W / 2, w + 2 * g - FOCUS_W, h + 2 * g - FOCUS_W, r + g - FOCUS_W / 2); });
+        shimmerStroke(1.f, x - g, y - g, w + 2 * g, h + 2 * g, r + g);
     };
 
     // розділи

@@ -197,21 +197,39 @@ private:
     Spring ringPop{ 1.f, 0.f }; int ringFor = -1;      // «підскок» рамки при зміні вибраної гри (ряд і бібліотека)
     void askCloseGame();
     float drawStatus(float right, float cy, bool interactive, bool withClock);
-    // Перелив рамки фокуса (плитки, значки доку): контур задає path, градієнти — з акценту (style::SHIMMER_*), повільно обертаються
-    void shimmerStroke(float alpha, float x, float y, float w, float h, const std::function<void()>& path) {
-        const float an = time * .9f, dx = std::cos(an) * w / 2, dy = std::sin(an) * h / 2;
-        auto nc = [](Color c, float a) { return nvgRGBA(c.r, c.g, c.b, Uint8(255 * std::clamp(a, 0.f, 1.f))); };
-        const Color ac = accent();
-        const float cx = x + w / 2, cy = y + h / 2;
-        auto pass = [&](NVGcolor c0, NVGcolor c1, float ddx, float ddy) {
-            nvgBeginPath(vg); path();
+    // Рамка фокуса (плитки, кнопки, значки доку): x, y, w, h, rad — зовнішній край. Кольори — колесо style::Wheel, як в Ultrahand.
+    // NanoVG не має кутового градієнта, тож контур складено з коротких відрізків, кожен зі своїм лінійним градієнтом.
+    void shimmerStroke(float alpha, float x, float y, float w, float h, float rad) {
+        const style::Wheel wheel(time);
+        const float t = FOCUS_W / 2, cx = x + w / 2, cy = y + h / 2;
+        const float r = std::clamp(rad - t, 1.f, std::min(w, h) / 2 - t), hw = w / 2 - t - r, hh = h / 2 - t - r;   // осьова лінія рамки
+        auto col = [&](float px, float py) {
+            const auto c = wheel.at(style::Wheel::pos((px - cx) / (w / 2 - t), (py - cy) / (h / 2 - t)));
+            return nvgRGBA(Uint8(c.r), Uint8(c.g), Uint8(c.b), Uint8(255 * std::clamp(alpha, 0.f, 1.f)));
+        };
+        auto stroke = [&](float ax, float ay, float bx, float by) {
             nvgStrokeWidth(vg, FOCUS_W);
-            nvgStrokePaint(vg, nvgLinearGradient(vg, cx - ddx, cy - ddy, cx + ddx, cy + ddy, c0, c1));
+            nvgStrokePaint(vg, nvgLinearGradient(vg, ax, ay, bx, by, col(ax, ay), col(bx, by)));
             nvgStroke(vg);
         };
-        pass(nc(hueShift(ac, style::SHIMMER_A0), alpha), nc(hueShift(ac, style::SHIMMER_A1), alpha), dx, dy);
-        pass(nc(hueShift(ac, style::SHIMMER_H0, style::SHIMMER_HV), alpha * style::SHIMMER_HA),
-             nc(hueShift(ac, style::SHIMMER_H1, style::SHIMMER_HV), alpha * style::SHIMMER_HA), -dy * w / h, dx * h / w);
+        constexpr int ARC = 6;
+        for (int k = 0; k < 4; k++) {                          // чверть: пряма сторона за годинниковою стрілкою (верх, право, низ, ліво), тоді кут
+            const float nx = k == 1 ? 1.f : k == 3 ? -1.f : 0.f, ny = k == 0 ? -1.f : k == 2 ? 1.f : 0.f, dx = -ny, dy = nx;
+            const float half = k % 2 ? hh : hw, ox = cx + nx * (w / 2 - t), oy = cy + ny * (h / 2 - t);
+            const int n = half > .5f ? std::clamp(int(half / 12), 2, 10) : 0;
+            for (int i = 0; i < n; i++) {
+                const float a = half * (2.f * i / n - 1), b = half * (2.f * (i + 1) / n - 1);
+                nvgBeginPath(vg);                              // нахлист пів пікселя — щоб між відрізками не було щілин
+                nvgMoveTo(vg, ox + dx * (a - .5f), oy + dy * (a - .5f)); nvgLineTo(vg, ox + dx * (b + .5f), oy + dy * (b + .5f));
+                stroke(ox + dx * a, oy + dy * a, ox + dx * b, oy + dy * b);
+            }
+            const float qx = cx + (k < 2 ? hw : -hw), qy = cy + (k == 1 || k == 2 ? hh : -hh), a0 = NVG_PI / 2 * (k - 1), o = .5f / r;
+            for (int i = 0; i < ARC; i++) {
+                const float a = a0 + NVG_PI / 2 * i / ARC, b = a0 + NVG_PI / 2 * (i + 1) / ARC;
+                nvgBeginPath(vg); nvgArc(vg, qx, qy, r, a - o, b + o, NVG_CW);
+                stroke(qx + r * std::cos(a), qy + r * std::sin(a), qx + r * std::cos(b), qy + r * std::sin(b));
+            }
+        }
     }
     void gameRing(float x, float y, float w, float h, float rad, float alpha, int key, float dt) {
         if (key != ringFor) { ringFor = key; ringPop = { 1.07f, 0.f }; }   // нова гра — рамка з'являється трохи більшою
@@ -220,15 +238,13 @@ private:
         const float pop = (std::min(w, h) + 2 * (g + t)) * (ringPop.x - 1);   // від меншого боку: довгий рядок списку не вистрибує за екран
         const float ew = w + 2 * (g + t) + pop, eh = h + 2 * (g + t) + pop;
         const float ex = x + w / 2 - ew / 2, ey = y + h / 2 - eh / 2;
-        // переливна рамка, як на Switch 2, з кольору акценту (налаштування): градієнт між двома зсувами відтінку, що повільно
-        // обертається, і світліший відблиск під іншим кутом. Синій акцент дає фіолетовий → синій, як у Switch 2.
         const float rr = rad + g + t;
         // відступ між плиткою і рамкою — суцільний темний (як фон теми на Switch), щоб не просвічувало світле тло
         nvgBeginPath(vg);
         nvgRoundedRect(vg, ex + t, ey + t, ew - 2 * t, eh - 2 * t, std::max(0.f, rr - t));
         nvgRoundedRect(vg, x, y, w, h, rad); nvgPathWinding(vg, NVG_HOLE);
         nvgFillColor(vg, nvgRGBA(0, 0, 0, Uint8(255 * std::clamp(alpha, 0.f, 1.f)))); nvgFill(vg);
-        shimmerStroke(alpha, ex, ey, ew, eh, [&] { nvgRoundedRect(vg, ex + t / 2, ey + t / 2, ew - t, eh - t, std::max(0.f, rr - t / 2)); });
+        shimmerStroke(alpha, ex, ey, ew, eh, rr);
     }   // прямокутники плиток у ряду (для екрана запуску) і рамка фокуса
     float modalA = 0;
     float lastInputAt = 0, hintA = 1;                     // остання дія кнопкою чи пальцем; видимість підказок (згасають)

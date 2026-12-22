@@ -3,6 +3,7 @@
 #pragma once
 #include <switch.h>
 #include <string>
+#include "../../source/style.hpp"
 
 struct Col { float r, g, b, a; };
 inline Col rgb(u32 hex, float a = 1.f) { return { ((hex >> 16) & 255) / 255.f, ((hex >> 8) & 255) / 255.f, (hex & 255) / 255.f, a }; }
@@ -35,7 +36,7 @@ void clearShown();      // показати порожній (прозорий) 
 void rect(float x, float y, float w, float h, Col c);
 void round(float x, float y, float w, float h, float r, Col c, float sx = 1.f);   // sx — стиск по горизонталі (шар на весь екран)
 void roundStroke(float x, float y, float w, float h, float r, float t, Col c);
-void roundStrokeShimmer(float x, float y, float w, float h, float r, float t, Col c0, Col c1, Col h0, Col h1, float ha, float dx, float dy);
+void roundStrokeShimmer(float x, float y, float w, float h, float r, float t, const style::Wheel& wheel);
 void circle(float cx, float cy, float r, Col c);
 void stripToRgba(u8* dst, int w, int h, int y0 = 0);                            // лівий верхній прямокутник смуги → RGBA (пряма прозорість)
 void setActiveRows(int rows);                                       // скільки рядків зверху малюємо (решта — прозора й не виводиться)

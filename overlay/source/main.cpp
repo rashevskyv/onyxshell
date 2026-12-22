@@ -378,6 +378,7 @@ struct Ui {
     bool power = false; int prow = 0;
     bool copy = false;                                            // вікно передачі файлів (Onyx Bridge)
     bool ringInit = false;
+    u64 ringTick = 0;                                             // коли востаннє повернули колесо рамки
     std::vector<Hit> hits;
     int dragRow = -1;
 } ui;
@@ -550,12 +551,8 @@ void focusRing(float rt[5], bool has, float dt) {
     if (!has) return;
     if (!ui.ringInit) { for (int k = 0; k < 5; k++) ui.ring[k] = { rt[k], 0 }; ui.ringInit = true; }
     for (int k = 0; k < 5; k++) ui.ring[k].step(rt[k], dt, 5.5f, .62f);   // рамка їде на пружині, як у меню
-    // перелив, як у рамки в оболонці (з акценту); кут сталий — панель над грою не перемальовується без потреби
-    const float w = ui.ring[2].x, h = ui.ring[3].x;
-    roundStrokeShimmer(ui.ring[0].x, ui.ring[1].x, w, h, std::max(4.f, ui.ring[4].x), FOCUS_W,
-                       rgb(style::hueShift(ACCENT_HEX, style::SHIMMER_A0)), rgb(style::hueShift(ACCENT_HEX, style::SHIMMER_A1)),
-                       rgb(style::hueShift(ACCENT_HEX, style::SHIMMER_H0, style::SHIMMER_HV)), rgb(style::hueShift(ACCENT_HEX, style::SHIMMER_H1, style::SHIMMER_HV)),
-                       style::SHIMMER_HA, w * .5f, h * .35f);
+    roundStrokeShimmer(ui.ring[0].x, ui.ring[1].x, ui.ring[2].x, ui.ring[3].x, std::max(4.f, ui.ring[4].x), FOCUS_W,
+                       style::Wheel(armTicksToNs(armGetSystemTick()) / 1e9));
 }
 
 // ---------- вікно живлення (утримання кнопки живлення або значок на панелі): картка по центру екрана ----------
@@ -2016,7 +2013,10 @@ int main(int argc, char** argv) {
         if (armTicksToNs(now - refreshTick) > 1'000'000'000ULL) { refreshTick = now; refresh(); if (bt.open && !ui.power && !ui.copy) btRefresh(); dirty = true; }
         ostage("draw panel");
         ui.slide.step(1, dt, 3.8f, .9f);
-        if (dirty || animating()) { drawCurrent(dt); dirty = false; }
+        // колесо рамки обертається завжди: досить 20 кадрів на секунду — панель малює процесор, а під нею гра
+        const bool turn = ui.ringInit && armTicksToNs(now - ui.ringTick) >= 48'000'000ULL;
+        if (turn) ui.ringTick = now;
+        if (dirty || turn || animating()) { drawCurrent(dt); dirty = false; }
         else if (player.open && !ui.power && !ui.copy && armTicksToNs(now-player.waveTick)>=50'000'000ULL) {
             auto v=music::view();
             if (v.revision!=player.revision) drawMusic(dt,v,false);
