@@ -464,7 +464,7 @@ static bool g_covered = false;                             // на екрані 
 static double g_uncoverBy = -1;                            // гра повертається; прибираємо, щойно вона на екрані (повідомлення 2)
 
 static bool cover(CoverNext next) {
-    if (!ports::knock(ports::COVER)) return false;         // стоковий оверлей — як є
+    if (!ports::knock(ports::COVER)) { log("cover: overlay did not take the signal"); return false; }   // стоковий оверлей — як є
     g_covered = true; g_coverNext = next; g_coverBy = nowSec() + .5;
     return true;
 }
