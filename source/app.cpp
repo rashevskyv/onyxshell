@@ -799,7 +799,7 @@ void App::press(u64 k) {
 }
 
 void App::input(float dt) {
-    if (cal.on && zone != ZTest) stopCal();                  // вийшли через HOME
+    if (calBusy() && zone != ZTest) stopCal();                 // вийшли через HOME
     if (waitRelease) {
         padUpdate(&pad);
         if (padGetButtons(&pad) & 0xFFFF) return;             // 16–23 — відхилення стіків, їх не чекаємо

@@ -1,4 +1,4 @@
-// Перевірка кнопок, стіків і сенсорного екрана та калібрування стіків: одна зона ZTest на весь екран, три сторінки.
+// Перевірка кнопок, стіків і сенсорного екрана та калібрування стіків: одна зона ZTest на весь екран, дві сторінки.
 #include "app.hpp"
 #include "stick_ring.hpp"
 #include <cmath>
@@ -6,9 +6,9 @@
 namespace ui {
 namespace {
 constexpr int CELL = 40, COLS = 1280 / CELL, ROWS = 720 / CELL;
-constexpr float HOLD = 1.f;                                   // стільки тримати B (чи палець на підказці), щоб вийти
+constexpr float HOLD = 1.f;                                   // стільки тримати B чи Y (або палець на підказці)
 constexpr Rect EXIT{ 1280 - 420, 720 - 70, 420, 70 };         // підказка з B; на сторінці малювання її не торкаються — там зафарбовують усе
-constexpr Rect TO_CAL{ 480, 466, 320, 48 }, TO_PAINT{ 480, 526, 320, 48 };
+constexpr Rect TO_CAL{ 0, 720 - 70, 420, 70 }, TO_PAINT{ 480, 500, 320, 48 };   // підказка з Y; кнопка на екрані
 constexpr int MAX_POINTS = 2048;                              // точок сліду разом; далі зникає найстаріше, а клітинки лишаються
 
 struct Key { u64 mask; const char* label; float x, y, w; };   // x, y — центр; висота 44
@@ -49,11 +49,12 @@ void App::openPaint() {
 }
 
 void App::closeTest() {
-    const bool back = cal.show ? cal.back : test.paint && test.back;
+    const bool calib = cal.show && cal.back, paint = test.paint && test.back;
     stopCal();
-    snd::play(snd::Back);
-    if (back) { openTest(); waitRelease = true; return; }
     cal = {};
+    snd::play(snd::Back);
+    if (paint) openTest();
+    if (paint || calib) { waitRelease = true; return; }       // кнопка, якою вийшли (чи ще затиснута Y), тут нічого не починає
     zone = ZSet;
     waitRelease = touching = dragMoved = true;                // кнопка й палець, якими вийшли, у налаштуваннях нічого не натискають
     drag = DNone;
@@ -61,70 +62,114 @@ void App::closeTest() {
 }
 
 void App::stopCal() {
-    if (cal.on && !cal.reset) sys::log("stick calibration: cancel 0x%X", stickCmd(CalCancel, { cal.pad, cal.side }));
-    cal.on = false;
+    for (auto& c : cal.stick) {
+        if (c.on && !cal.reset) sys::log("stick calibration: side %d cancel 0x%X", int(c.side), stickCmd(CalCancel, { c.pad, c.side }));
+        c.on = c.wait = false;
+    }
+}
+
+// Стіки контролера: у пари Joy-Con — по одному на кожному, у геймпада й Switch Lite обидва на одному
+static std::vector<CalStick> sticksOf(HidNpadIdType npad) {
+    std::vector<CalStick> out;
+    HidsysUniquePadId ids[2]{}; s32 count = 0;
+    if (R_FAILED(hidsysGetUniquePadsFromNpad(npad, ids, 2, &count))) return out;
+    for (int i = 0; i < std::min(count, 2); i++) {
+        HidsysUniquePadType type{};
+        if (R_FAILED(hidsysGetUniquePadType(ids[i], &type))) continue;
+        std::string who = type == HidsysUniquePadType_FullKeyController ? T("Геймпад") : type == HidsysUniquePadType_Embedded ? "Nintendo Switch" : "Joy-Con";
+        if (npad != HidNpadIdType_Handheld) who += " " + std::to_string(int(npad) + 1);
+        for (u64 side : { 1, 0 }) {
+            if (type == HidsysUniquePadType_LeftController && side == 0) continue;
+            if (type == HidsysUniquePadType_RightController && side == 1) continue;
+            CalStick c; c.pad = ids[i]; c.side = side; c.name = who + " · " + (side ? T("лівий стік") : T("правий стік"));
+            out.push_back(std::move(c));
+        }
+    }
+    return out;
 }
 
 void App::pickStick(bool reset) {
     Modal m{ reset ? T("Скинути калібрування стіка") : T("Калібрувати стік"),
              reset ? "" : T("Покладіть контролер рівно й не торкайтеся стіка до першої підказки"), {} };
-    for (int n = -1; n < 8; n++) {
-        HidsysUniquePadId ids[2]{}; s32 count = 0;
-        if (R_FAILED(hidsysGetUniquePadsFromNpad(n < 0 ? HidNpadIdType_Handheld : HidNpadIdType(n), ids, 2, &count))) continue;
-        for (int i = 0; i < std::min(count, 2); i++) {
-            HidsysUniquePadType type{};
-            if (R_FAILED(hidsysGetUniquePadType(ids[i], &type))) continue;
-            std::string who = type == HidsysUniquePadType_FullKeyController ? T("Геймпад") : type == HidsysUniquePadType_Embedded ? "Nintendo Switch" : "Joy-Con";
-            if (n >= 0) who += " " + std::to_string(n + 1);
-            for (u64 side : { 1, 0 }) {
-                if (type == HidsysUniquePadType_LeftController && side == 0) continue;
-                if (type == HidsysUniquePadType_RightController && side == 1) continue;
-                const std::string name = who + " · " + (side ? T("лівий стік") : T("правий стік"));
-                m.opts.push_back({ name, "", reset, [this, pad = ids[i], side, name, reset] { closeModal(); startCal(pad, side, name, reset); } });
-            }
-        }
-    }
+    for (int n = -1; n < 8; n++)
+        for (const auto& c : sticksOf(n < 0 ? HidNpadIdType_Handheld : HidNpadIdType(n)))
+            m.opts.push_back({ c.name, "", reset, [this, c, reset] { closeModal(); startCal({ c }, reset); } });
     if (m.opts.empty()) { notify(T("Під'єднайте контролер")); return; }
     openModal(std::move(m));
 }
 
-void App::startCal(HidsysUniquePadId pad, u64 side, const std::string& name, bool reset) {
-    const Result rc = stickCmd(reset ? CalReset : CalStart, { pad, side });
-    sys::log("stick calibration: %s side %d: 0x%X", reset ? "reset" : "start", int(side), rc);
-    if (R_FAILED(rc)) { snd::play(snd::Error); notify(sys::operationError("Не вдалося калібрувати стік", rc)); return; }
-    const bool back = zone == ZTest;                          // стік вибрали у вікні над сторінкою кнопок
-    openTest();
-    cal.show = cal.on = true; cal.back = back; cal.reset = reset; cal.pad = pad; cal.side = side; cal.name = name;
-    cal.stage = reset ? StageClear : StageRight; cal.at = time;
+void App::calHeld() {
+    std::vector<CalStick> pick;
+    for (int n = 0; n <= 8; n++) {                            // портативний — останнім: у доці на ньому можуть лишатися Joy-Con на рейках
+        const HidNpadIdType id = n == 8 ? HidNpadIdType_Handheld : HidNpadIdType(n);
+        auto sticks = sticksOf(id);
+        if (sticks.empty()) continue;
+        PadState p; padInitialize(&p, id); padUpdate(&p);
+        const bool here = padGetButtons(&p) & HidNpadButton_Y;
+        if (here || pick.empty()) pick = std::move(sticks);   // тримали палець на підказці, а не Y — перший контролер
+        if (here) break;
+    }
+    if (pick.empty()) notify(T("Під'єднайте контролер")); else startCal(pick, false);
+}
+
+// Самі команди системі дає calStep: стіки одного контролера калібруються по черзі, різних — разом
+void App::startCal(const std::vector<CalStick>& sticks, bool reset) {
+    const bool back = zone == ZTest;                          // почали зі сторінки кнопок — туди й повернемось
+    if (!back) openTest();
+    stopCal();
+    test.exit = test.calHold = 0;
+    cal = {}; cal.show = true; cal.back = back; cal.reset = reset;
+    for (const auto& s : sticks) {
+        CalStick& c = cal.stick[s.side ? 0 : 1];
+        c = s; c.show = c.wait = true; c.stage = reset ? StageClear : StageRight;
+    }
 }
 
 void App::calTick() {
-    const StickArg in{ cal.pad, cal.side };
-    const HidAnalogStickState was = cal.pos;
-    if (R_FAILED(serviceDispatchInOut(hidsysGetServiceSession(), CalState, in, cal.pos))) cal.pos = {};
-    if (!cal.on) return;
+    for (auto& c : cal.stick) if (c.show) calStep(c);
+    if (std::none_of(std::begin(cal.stick), std::end(cal.stick), [](const auto& c) { return c.show; })) closeTest();   // жоден не почався
+}
+
+void App::calStep(CalStick& c) {
+    const StickArg in{ c.pad, c.side };
+    const auto fail = [&](Result rc) {                        // другий стік калібрується далі
+        snd::play(snd::Error); notify(sys::operationError("Не вдалося калібрувати стік", rc));
+        c = {};
+    };
+    const HidAnalogStickState was = c.pos;
+    if (R_FAILED(serviceDispatchInOut(hidsysGetServiceSession(), CalState, in, c.pos))) c.pos = {};
+    if (c.wait) {
+        const CalStick& other = cal.stick[&c == &cal.stick[0]];
+        if (other.on && (c.refused || other.pad.id == c.pad.id)) return;
+        const Result rc = stickCmd(cal.reset ? CalReset : CalStart, in);
+        sys::log("stick calibration: %s side %d: 0x%X", cal.reset ? "reset" : "start", int(c.side), rc);
+        if (R_FAILED(rc)) { if (other.on) c.refused = true; else fail(rc); return; }   // разом не можна — після сусіднього
+        c.wait = false; c.on = true; c.at = time;
+        return;
+    }
+    if (!c.on) return;
     constexpr float k = 1.f / JOYSTICK_MAX;
-    if (cal.stage == StageRotate) cal.ring = ring::sweep(cal.ring, was.x * k, was.y * k, cal.pos.x * k, cal.pos.y * k);
+    if (c.stage == StageRotate) c.ring = ring::sweep(c.ring, was.x * k, was.y * k, c.pos.x * k, c.pos.y * k);
     u64 out = 0;
     Result rc = serviceDispatchInOut(hidsysGetServiceSession(), CalStage, in, out);
     const u32 stage = u32(out);
     // «Готово» від минулого разу ще може стояти одразу після старту — чекаємо, поки почнеться саме це калібрування
     const bool fresh = cal.reset ? stage == StageClear : stage < StageDone;
-    if (fresh) cal.begun = true;
+    if (fresh) c.begun = true;
     // Скидання може закінчитись між двома кадрами, тож «Повернуто» без початку теж приймаємо, але не з перших кадрів
-    const bool done = cal.reset ? (cal.begun && stage == StageDone) || (stage == StageCleared && (cal.begun || time - cal.at > .5f)) : cal.begun && stage == StageDone;
+    const bool done = cal.reset ? (c.begun && stage == StageDone) || (stage == StageCleared && (c.begun || time - c.at > .5f)) : c.begun && stage == StageDone;
     if (R_SUCCEEDED(rc) && stage > StageCleared) rc = MAKERESULT(Module_Libnx, LibnxError_BadInput);
-    if (R_SUCCEEDED(rc) && !cal.begun && !done && time - cal.at > 3) rc = MAKERESULT(Module_Libnx, LibnxError_Timeout);
+    if (R_SUCCEEDED(rc) && !c.begun && !done && time - c.at > 3) rc = MAKERESULT(Module_Libnx, LibnxError_Timeout);
     if (R_FAILED(rc)) {
-        sys::log("stick calibration: stage %u, 0x%X", stage, rc);
-        snd::play(snd::Error); notify(sys::operationError("Не вдалося калібрувати стік", rc));
-        closeTest();
+        sys::log("stick calibration: side %d stage %u, 0x%X", int(c.side), stage, rc);
+        stickCmd(CalCancel, in);
+        fail(rc);
         return;
     }
-    if (done) { cal.on = false; cal.stage = cal.reset ? StageCleared : StageDone; }
-    else if (fresh) { if (stage == cal.stage) return; cal.stage = stage; }
+    if (done) { c.on = false; c.stage = cal.reset ? StageCleared : StageDone; }
+    else if (fresh) { if (stage == c.stage) return; c.stage = stage; }
     else return;
-    sys::log("stick calibration: stage %u", cal.stage);
+    sys::log("stick calibration: side %d stage %u", int(c.side), c.stage);
     snd::play(done ? snd::Decide : snd::Focus);
 }
 
@@ -174,69 +219,65 @@ void App::testTouch() {
 
 void App::testInput(float dt, u64 held) {
     testTouch();
-    if (cal.show) {
-        calTick();
-        if (zone == ZTest && cal.show && (padGetButtonsDown(&pad) & HidNpadButton_B || tapped(EXIT))) closeTest();
-        return;
-    }
     if (test.paint) { if (padGetButtonsDown(&pad) & HidNpadButton_B) closeTest(); return; }
     test.held = held; test.seen |= held;
     for (int s = 0; s < 2; s++) test.stick[s] = padGetStickPos(&pad, s);
+    if (cal.show) {
+        if (padGetButtonsDown(&pad) & HidNpadButton_B || tapped(EXIT)) closeTest(); else calTick();
+        return;
+    }
     if (!pw.docked && tapped(TO_PAINT)) { snd::play(snd::Decide); openPaint(); return; }
-    if (!pw.docked && tapped(TO_CAL) && hosversionAtLeast(5, 0, 0)) { test.exit = 0; test.held = 0; pickStick(false); return; }
     test.exit = (held & HidNpadButton_B) || pressing(EXIT) ? test.exit + dt : 0;
+    test.calHold = hosversionAtLeast(5, 0, 0) && ((held & HidNpadButton_Y) || pressing(TO_CAL)) ? test.calHold + dt : 0;
     if (test.exit >= HOLD) closeTest();
+    else if (test.calHold >= HOLD) { snd::play(snd::Decide); calHeld(); test.calHold = 0; }
 }
 
 void App::drawTest() {
     using namespace style;
     fillRect(0, 0, 1280, 720, rgb(C_BG));
-    // стік: коло, точка положення, відхилення у відсотках (у спокої має бути близько 0)
-    auto stick = [&](float x, float y, float r, HidAnalogStickState st, bool press, bool seen) {
+    // стік: коло, точка положення, відхилення у відсотках (у спокої має бути близько 0; під час калібрування їх заступають точки)
+    auto stick = [&](float x, float y, float r, HidAnalogStickState st, bool press, bool seen, bool percent) {
         const float k = 1.f / JOYSTICK_MAX, fx = st.x * k, fy = st.y * k;
         fillCircle(x, y, r, rgb(press ? C_ROW_HI : C_ROW));
         strokeCircle(x, y, r, 2, seen ? rgb(C_BAT_CHARGE) : INK3);
         line(x - r, y, x + r, y, 1, rgb(C_TRACK)); line(x, y - r, x, y + r, 1, rgb(C_TRACK));
         fillCircle(x + fx * r, y - fy * r, r * .16f, press ? accent() : INK);
+        if (!percent) return;
         char b[48]; snprintf(b, sizeof b, "%d%%   %d%%", int(std::lround(fx * 100)), int(std::lround(fy * 100)));
-        textMid(b, 15, Regular, x, cal.show ? 610 : y + r + 22, INK2, Center);
+        textMid(b, 15, Regular, x, y + r + 22, INK2, Center);
     };
-    const float hy = EXIT.y + 38;
-    auto hintB = [&](const char* s) {
-        float gx = 1280 - EDGE - textWidth(s, 15, Medium) - 36, gw;
-        keyGlyph("B", gx, hy - 13, false, gw);
-        textMid(s, 15, Medium, 1280 - EDGE, hy, INK, Right);
-    };
-    if (cal.show) {
-        // Як у налаштуваннях Switch: чотири крайні точки по черзі, потім коло. Зелене — уже пройдено, акцент — зараз
-        constexpr float CX = 640, CY = 320, R = 120, PR = R + 40;
-        textMid(cal.name, 24, Semi, CX, 70, INK, Center);
-        stick(CX, CY, R, cal.pos, false, !cal.on);
-        if (!cal.reset) {
-            constexpr struct { float x, y; const char* arrow; } P[] = { { 1, 0, "→" }, { 0, 1, "↓" }, { -1, 0, "←" }, { 0, -1, "↑" } };   // порядок стадій системи
-            const float beat = .5f + .5f * std::sin(time * 6);
-            for (u32 i = 0; i < 4; i++) {
-                const float px = CX + P[i].x * PR, py = CY + P[i].y * PR;
-                const bool now = cal.on && cal.stage == i;
-                if (now) fillCircle(px, py, 22 + 6 * beat, withA(accent(), .35f));
-                fillCircle(px, py, 20, now ? accent() : rgb(cal.stage > i ? C_BAT_CHARGE : C_ROW_HI));
-                textCentered(P[i].arrow, 17, Semi, px, py, now ? knobOn() : cal.stage > i ? rgb(C_INK_DARK) : INK);
-            }
-            if (cal.stage >= StageRotate)
-                for (int i = 0; i < ring::BINS; i++) {
-                    const bool got = cal.ring >> i & 1;
-                    float xy[6];
-                    for (int j = 0; j < 3; j++) {
-                        const float a = (i + .12f + .38f * j) * 2 * float(M_PI) / ring::BINS;
-                        xy[j * 2] = CX + std::cos(a) * (R + 10); xy[j * 2 + 1] = CY - std::sin(a) * (R + 10);
-                    }
-                    polyline(xy, 3, 8, got ? rgb(C_BAT_CHARGE) : rgb(C_TRACK));
+    // Калібрування навколо стіка, як у налаштуваннях Switch: чотири крайні точки по черзі, потім коло. Зелене — уже пройдено, акцент — зараз
+    auto marks = [&](float cx, float cy, const CalStick& c) {
+        constexpr float R = STICK_R, PR = R + 28;
+        constexpr struct { float x, y; const char* arrow; } P[] = { { 1, 0, "→" }, { 0, 1, "↓" }, { -1, 0, "←" }, { 0, -1, "↑" } };   // порядок стадій системи
+        if (c.stage >= StageRotate)
+            for (int i = 0; i < ring::BINS; i++) {
+                float xy[6];
+                for (int j = 0; j < 3; j++) {
+                    const float a = (i + .12f + .38f * j) * 2 * float(M_PI) / ring::BINS;
+                    xy[j * 2] = cx + std::cos(a) * (R + 8); xy[j * 2 + 1] = cy - std::sin(a) * (R + 8);
                 }
+                polyline(xy, 3, 6, c.stage > StageRotate || c.ring >> i & 1 ? rgb(C_BAT_CHARGE) : rgb(C_TRACK));
+            }
+        const float beat = .5f + .5f * std::sin(time * 6);
+        for (u32 i = 0; i < 4; i++) {
+            const float px = cx + P[i].x * PR, py = cy + P[i].y * PR;
+            const bool now = c.on && c.stage == i;
+            if (now) fillCircle(px, py, 14 + 5 * beat, withA(accent(), .35f));
+            fillCircle(px, py, 13, now ? accent() : rgb(c.stage > i ? C_BAT_CHARGE : C_ROW_HI));
+            textCentered(P[i].arrow, 14, Semi, px, py, now ? knobOn() : c.stage > i ? rgb(C_INK_DARK) : INK);
         }
-        textMid(T(STEP[cal.stage]), 22, Medium, CX, 560, INK, Center, 1160);
-        hintB(cal.on ? T("Скасувати") : T("Готово"));
-        return;
-    }
+    };
+    // підказка внизу: B праворуч, Y ліворуч; k — скільки вже тримають (0–1)
+    const float hy = EXIT.y + 38;
+    auto hint = [&](const char* key, const char* s, float k) {
+        const float w = textWidth(s, 15, Medium) + 36, x = key[0] == 'B' ? 1280 - EDGE - w : EDGE;
+        float gx = x, gw;
+        keyGlyph(key, gx, hy - 13, false, gw);
+        textMid(s, 15, Medium, x + 36, hy, INK);
+        if (k > 0) fillRect(x, hy + 18, w * std::min(1.f, k), 3, accent());
+    };
     if (test.paint) {
         // торкнуті клітинки екрана — смугами по рядку, далі слід кожного пальця, текст поверх
         const Color paint = withA(accent(), .28f);
@@ -255,7 +296,7 @@ void App::drawTest() {
         char b[96]; snprintf(b, sizeof b, T("Перевірено: %d%%"), n * 100 / (COLS * ROWS));
         textMid(n == COLS * ROWS ? T("Працює весь екран") : b, 20, Semi, 640, y + 16, n == COLS * ROWS ? rgb(C_BAT_CHARGE) : INK, Center);
         for (int i = 0; i < test.ts.count; i++) strokeCircle(test.ts.touches[i].x, test.ts.touches[i].y, 44, 3, INK);
-        hintB(T("Назад"));
+        hint("B", T("Назад"), 0);
         return;
     }
     textMid(T("Перевірка кнопок і стіків"), 24, Semi, 640, 60, INK, Center);
@@ -267,28 +308,39 @@ void App::drawTest() {
     }
     for (int s = 0; s < 2; s++) {
         const u64 m = s ? HidNpadButton_StickR : HidNpadButton_StickL;
-        stick(STICK_X[s], STICK_Y[s], STICK_R, test.stick[s], test.held & m, test.seen & m);
+        const CalStick& c = cal.stick[s];
+        const bool marked = c.show && !cal.reset;
+        stick(STICK_X[s], STICK_Y[s], STICK_R, c.show ? c.pos : test.stick[s], test.held & m, c.show ? !c.on && !c.wait : bool(test.seen & m), !marked);
+        if (marked) marks(STICK_X[s], STICK_Y[s], c);
     }
     float y = 250;
-    for (const char* t : { "Перевірена кнопка має зелену рамку. Стік теж натискається.", "Кнопку HOME і кнопку знімка тут перевірити не можна." }) {
-        for (const auto& l : wrapText(T(t), 17, Regular, 400)) { textMid(l, 17, Regular, 640, y, INK2, Center); y += 26; }
-        y += 16;
+    auto note = [&](const char* s, int size, Weight w, Color color) {
+        for (const auto& l : wrapText(s, size, w, 400)) { textMid(l, size, w, 640, y, color, Center); y += 26; }
+    };
+    if (cal.show) {                                           // що робити — для кожного стіка своє
+        for (const auto& c : cal.stick) {
+            if (!c.show) continue;
+            note(c.name.c_str(), 20, Semi, INK);
+            note(c.wait ? T("Зачекайте…") : T(STEP[c.stage]), 17, Medium, c.on || c.wait ? INK2 : rgb(C_BAT_CHARGE));
+            y += 30;
+        }
+        hint("B", calBusy() ? T("Скасувати") : T("Готово"), 0);
+        return;
     }
-    // Лише дотиком: кнопки контролера тут перевіряють. У доку екрана не торкнутись — ті самі пункти є в налаштуваннях
-    auto button = [&](const Rect& r, const char* s) {
+    if (test.calHold > 0) note(T("Покладіть контролер рівно й не торкайтеся стіка до першої підказки"), 17, Medium, INK);
+    else {
+        note(T("Перевірена кнопка має зелену рамку. Стік теж натискається."), 17, Regular, INK2); y += 16;
+        note(T("Кнопку HOME і кнопку знімка тут перевірити не можна."), 17, Regular, INK2);
+    }
+    // Лише дотиком: кнопки контролера тут перевіряють. У доку екрана не торкнутись — той самий пункт є в налаштуваннях
+    if (!pw.docked) {
+        constexpr Rect r = TO_PAINT;
         const bool on = pressing(r);
         fillRound(r.x, r.y, r.w, r.h, r.h / 2, on ? accent() : rgb(C_ROW_HI));
-        textMid(s, 18, Medium, r.x + r.w / 2, r.y + r.h / 2, on ? knobOn() : INK, Center, int(r.w) - 32);
-    };
-    if (!pw.docked) {
-        if (hosversionAtLeast(5, 0, 0)) button(TO_CAL, T("Калібрувати стік"));
-        button(TO_PAINT, T("Перевірка екрана"));
+        textMid(T("Перевірка екрана"), 18, Medium, r.x + r.w / 2, r.y + r.h / 2, on ? knobOn() : INK, Center, int(r.w) - 32);
     }
-    if (zone == ZModal) return;                               // підказки вікна малює drawHints
-    const char* leave = T("Утримуйте, щоб вийти");
-    hintB(leave);
-    const float lw = textWidth(leave, 15, Medium) + 36;
-    if (test.exit > 0) fillRect(1280 - EDGE - lw, hy + 18, lw * std::min(1.f, test.exit / HOLD), 3, accent());
+    if (hosversionAtLeast(5, 0, 0)) hint("Y", T("Утримуйте, щоб калібрувати стіки"), test.calHold / HOLD);
+    hint("B", T("Утримуйте, щоб вийти"), test.exit / HOLD);
 }
 
 } // namespace ui

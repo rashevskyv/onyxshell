@@ -122,6 +122,11 @@ struct SetItem {
 struct SetSection { std::string name, note; std::vector<SetItem> items; int icon = -1; bool groupStart = false; };   // groupStart: над розділом — лінія, що відділяє групу
 struct Rect { float x, y, w, h; };
 struct Hit { Rect r; HitKind kind; int idx, sub; };
+// Калібрування одного стіка (padtest.cpp): wait — чекає черги, on — калібрується, begun — система вже почала; show — на екрані (і вже готовий)
+struct CalStick {
+    bool show = false, wait = false, on = false, begun = false, refused = false;
+    HidsysUniquePadId pad{}; u64 side = 0, ring = 0; u32 stage = 0; float at = 0; HidAnalogStickState pos{}; std::string name;
+};
 
 // Дії доку під іграми (dockAction): Альбом, Kefir Hub / hbmenu, пошук, налаштування; контролери — індикатор унизу ліворуч.
 // Живлення — лише в оверлеї.
@@ -679,14 +684,16 @@ private:
     void openSettingsAt(int section) { openSettings(); si = section; sj = 0; buildSettings(); }
     void buildSettings();
     // Перевірка контролера й екрана, калібрування стіків (padtest.cpp)
-    // Три сторінки: кнопки зі стіками, малювання пальцем (paint) і калібрування (cal.show). back — вихід веде на сторінку кнопок, а не в налаштування
+    // Дві сторінки: кнопки зі стіками й малювання пальцем (paint). Калібрування (cal.show) — на сторінці кнопок, біля самих стіків.
+    // back — вихід веде на сторінку кнопок, а не в налаштування. exit і calHold — скільки вже тримають B і Y
     struct {
-        u64 held = 0, seen = 0; float exit = 0; HidAnalogStickState stick[2]{};
+        u64 held = 0, seen = 0; float exit = 0, calHold = 0; HidAnalogStickState stick[2]{};
         HidTouchScreenState ts{}; HidTouchState from[16]{}, tapFrom{}, tapAt{}; bool tap = false;   // from — де торкнувся кожен палець; tap — один щойно відпустили
         bool paint = false, back = false; std::bitset<32 * 18> cells;
         struct Trail { u32 finger; std::vector<float> xy; }; std::vector<Trail> trails; int points = 0;
     } test;
-    struct { bool show = false, on = false, reset = false, begun = false, back = false; HidsysUniquePadId pad{}; u64 side = 0, ring = 0; u32 stage = 0; float at = 0; HidAnalogStickState pos{}; std::string name; } cal;
+    struct { bool show = false, reset = false, back = false; CalStick stick[2]; } cal;   // стіки — за місцем на екрані: лівий, правий
+    bool calBusy() const { for (const auto& c : cal.stick) if (c.on || c.wait) return true; return false; }
     bool testOpen() const { return zone == ZTest || (zone == ZModal && beforeModal == ZTest); }
     void openTest();
     void openPaint();
@@ -697,8 +704,10 @@ private:
     void testInput(float dt, u64 held);
     void drawTest();
     void pickStick(bool reset);
-    void startCal(HidsysUniquePadId pad, u64 side, const std::string& name, bool reset);
+    void startCal(const std::vector<CalStick>& sticks, bool reset);
+    void calHeld();                                       // Y утримали: стіки того контролера, на якому її тримають
     void calTick();
+    void calStep(CalStick& c);
     void stopCal();
     void deviceSettings();
     void settingsTick();

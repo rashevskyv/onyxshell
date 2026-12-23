@@ -259,7 +259,7 @@ static const char* const EN[][2] = {
     // перевірка контролера й екрана, калібрування стіків
     { "Перевірка кнопок і стіків", "Test buttons and sticks" }, { "Перевірка екрана", "Test the touchscreen" }, { "Перевірено: %d%%", "Tested: %d%%" }, { "Працює весь екран", "The whole screen works" }, { "Перевірена кнопка має зелену рамку. Стік теж натискається.", "A tested button gets a green outline. The sticks can be pressed too." },
     { "Проведіть пальцем по всьому екрану: незафарбоване місце не відчуває дотику.", "Slide a finger over the whole screen: an unpainted spot does not feel touch." },
-    { "Кнопку HOME і кнопку знімка тут перевірити не можна.", "The HOME and Capture buttons cannot be tested here." }, { "Утримуйте, щоб вийти", "Hold to exit" },
+    { "Кнопку HOME і кнопку знімка тут перевірити не можна.", "The HOME and Capture buttons cannot be tested here." }, { "Утримуйте, щоб вийти", "Hold to exit" }, { "Утримуйте, щоб калібрувати стіки", "Hold to calibrate the sticks" }, { "Зачекайте…", "Please wait…" },
     { "Калібрувати стік", "Calibrate a stick" }, { "Скинути калібрування стіка", "Reset stick calibration" },
     { "Покладіть контролер рівно й не торкайтеся стіка до першої підказки", "Put the controller on a flat surface and do not touch the stick until the first prompt" },
     { "Геймпад", "Gamepad" }, { "лівий стік", "left stick" }, { "правий стік", "right stick" }, { "Під'єднайте контролер", "Connect a controller" },

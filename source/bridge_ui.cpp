@@ -64,7 +64,7 @@ void App::bridgeInput(float dt) {
         captureFrame = true;
         return;
     }
-    if (cal.on && op != "key b") {                           // інша сторінка чи вікно обірвали б калібрування стіка
+    if (calBusy() && op != "key b") {                           // інша сторінка чи вікно обірвали б калібрування стіка
         bridge::reply("Finish the stick calibration on the Switch first", false);
         return;
     }
