@@ -142,12 +142,13 @@ std::string nroTitle(const char* path);
 std::vector<u8> nroIconJpg(const char* path);           // значок (JPEG) із .nro; порожній, якщо його нема
 bool nroAssets(FILE* f, u32& size, u8 (&aset)[0x38]);   // розмір програми .nro і заголовок ASET за нею
 // Homebrew для бібліотеки: усі .nro у sdmc:/switch і на рівень глибше (як hbmenu / Kefir Hub). Шукаються у фоновому потоці.
-struct Nro { std::string path, name, author, version; std::vector<u8> iconJpg; u64 size = 0, mtime = 0; bool same = false; };   // mtime — дата файлу (для сортування ще не запущених)
+struct Nro { std::string path, name, author, version; std::vector<u8> iconJpg; u64 size = 0, mtime = 0; bool same = false, star = false; };   // mtime — дата файлу (для сортування ще не запущених); star — закріплена
 // Пошук іде у фоні. Файли з тим самим шляхом і розміром, що в prev, не перечитуються: такий запис повертається
 // з same = true і без значка — значок (і вже готову текстуру) інтерфейс бере зі свого старого списку.
 // У потік ідуть лише шлях, назва й розмір, без даних значків.
 bool canDeleteNro(const Nro& n);
 bool deleteNro(const Nro& n);
+bool starNro(Nro& n, bool on);              // зірочка — файл «.<назва>.nro.star» поруч: той самий, що в hbmenu і Kefir Hub
 void startScanNros(const std::vector<Nro>& prev = {});
 bool nrosReady();
 std::vector<Nro> takeNros();                // забирає готовий список (відсортований за назвою)

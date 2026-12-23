@@ -547,6 +547,10 @@ void App::drawCard(int tab, int pos, float tx, float ty, float w, float a, bool 
         fillRound(tx+6, ty+6, 26, 26, 7, withA(rgb(0x121212), a*.82f));
         icon(icons::Card, tx+19, ty+19, 19, withA(INK,a));
     }
+    if (w >= 90 && pinned(card)) {                            // закріплена: зірочка навпроти картриджа (на дрібних значках — у drawCellText)
+        fillRound(tx + w - 32, ty + 6, 26, 26, 7, withA(rgb(0x121212), a * .82f));
+        icon(icons::Star, tx + w - 19, ty + 19, 19, withA(INK, a));
+    }
     if (cfg.playingLabel && cardActive(card) && w >= 90) {                      // (на дрібних значках списку «Грає» пише drawCellText) запущена — чорна плашка «Грає» знизу, як на Switch 2
         const float k = std::clamp(w / 216.f, .7f, 1.25f), ph = 42 * k, room = w - 32 * k;
         const std::string label = T("Грає");
@@ -581,12 +585,16 @@ void App::drawCellText(CardRef c, const Rect& cell, float a, bool focused) {
     const bool active = cfg.playingLabel && cardActive(c);
     const float cy = cell.y + cell.h / 2, x = cell.x + L::tile + 2 * L::pad + 6, right = cell.x + cell.w - 16;
     const Color name = withA(INK, a), sub = withA(focused ? INK2 : INK3, a);
+    const int star = L::tile < 90 && pinned(c) ? 24 : 0;      // зірочка перед назвою, коли на значку їй тісно
+    const auto drawStar = [&](float y) { if (star) icon(icons::Star, x + 8, y, 18, name); };
     if (L::view == L::List) {                                 // ліворуч назва й файл, праворуч версія, розмір і автор
         const std::string top = joinDots({ in.version, in.stat }), play = !active ? "" : top.empty() ? T("Грає") : std::string(T("Грає")) + "  ·  ";
         const float half = cell.h * .17f, topW = std::min(260.f, float(textWidth(top, 15, Medium))), playW = textWidth(play, 19, Semi);
         const float rw = std::max(topW + playW, std::min(360.f, float(textWidth(in.author, 14, Medium))));
         const int lw = int(right - rw - 24 - x);
-        textMid(cardName(c), 18, Semi, x, in.file.empty() ? cy : cy - half, name, Left, lw);
+        const float ny = in.file.empty() ? cy : cy - half;
+        drawStar(ny);
+        textMid(cardName(c), 18, Semi, x + star, ny, name, Left, lw - star);
         textMid(in.file, 14, Medium, x, cy + half, sub, Left, lw);
         const float ty = in.author.empty() ? cy : cy - half;
         textMid(top, 15, Medium, right, ty, withA(active ? INK : INK2, a), Right, 260);
@@ -601,7 +609,9 @@ void App::drawCellText(CardRef c, const Rect& cell, float a, bool focused) {
     for (const auto& s : lines) {
         if (s.empty()) continue;
         const bool head = &s == lines;
-        textMid(s, head ? 17 : 14, head ? Semi : Medium, x, y, head ? name : sub, Left, int(right - x));
+        const int dx = head ? star : 0;
+        if (head) drawStar(y);
+        textMid(s, head ? 17 : 14, head ? Semi : Medium, x + dx, y, head ? name : sub, Left, int(right - x) - dx);
         y += pitch;
     }
 }

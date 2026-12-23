@@ -9,7 +9,7 @@
 namespace icons {
 
 enum Id { Album, Search, Controller, Settings, Homebrew, Power, Wifi, Bluetooth, Plane, Speaker, Sun, Moon, Restart, Kefir,
-          Joycons, Person, Amiibo, HomeScreen, LibGames, LibHomebrew, LibLayout, Clock, Screen, Storage, History, Card, Developer, ChevronRight, ChevronDown, Battery, COUNT };
+          Joycons, Person, Amiibo, HomeScreen, LibGames, LibHomebrew, LibLayout, Clock, Screen, Storage, History, Card, Developer, ChevronRight, ChevronDown, Battery, Star, COUNT };
 
 constexpr float W = 2.4f;                 // товщина лінії в сітці 24×24
 
@@ -223,6 +223,15 @@ inline void draw(Pen& pen, Id id, float cx, float cy, float size) {
         t.poly({5,3,16,3,20,7,20,21,5,21,5,3});
         for (float x : {9.f, 12.f, 15.f}) t.poly({x,15,x,18});
         break;
+    case Star: {                           // закріплене: суцільна п'ятикутна зірка
+        float v[20];
+        for (int i = 0; i < 10; i++) {
+            const float a = (i * 36 - 90) * float(M_PI) / 180, r = (i & 1 ? 4.6f : 10.5f) * size / 24;
+            v[2 * i] = cx + r * std::cos(a); v[2 * i + 1] = cy + r * std::sin(a);
+        }
+        pen.fill(v, 10);
+        break;
+    }
     case Wifi:
         for (int p = 0; p < 3; p++) wifiPart(pen, p, cx, cy, size);
         break;

@@ -10,6 +10,7 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <cerrno>
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
@@ -1191,11 +1192,31 @@ bool canDeleteNro(const Nro& n) {
 
 // Якщо сканування вже побачило файл, відкидаємо його зі знімка під час отримання.
 static std::vector<std::string> deletedDuringScan;
+static std::vector<std::pair<std::string,bool>> starredDuringScan;   // так само зірочки: сканування могло прочитати стару
+
+static std::string starPath(const std::string& nro) {
+    const size_t s = nro.rfind('/') + 1;
+    return nro.substr(0, s) + "." + nro.substr(s) + ".star";
+}
+
+bool starNro(Nro& n, bool on) {
+    const std::string p = starPath(n.path);
+    if (on) {
+        FILE* f = fopen(p.c_str(), "a");
+        if (!f) return false;
+        fclose(f);
+    } else if (unlink(p.c_str()) != 0 && errno != ENOENT) return false;
+    n.star = on;
+    if (nroBusy || nroReady) starredDuringScan.push_back({ n.path, on });
+    return true;
+}
+
 bool deleteNro(const Nro& n) {
     if (!canDeleteNro(n)) return false;
     struct stat st{};
     if (stat(n.path.c_str(), &st) || !S_ISREG(st.st_mode) || u64(st.st_size) != n.size) return false;
     if (unlink(n.path.c_str()) != 0) return false;
+    unlink(starPath(n.path).c_str());
     if (nroBusy || nroReady) deletedDuringScan.push_back(n.path);
     return true;
 }
@@ -1216,9 +1237,10 @@ void startScanNros(const std::vector<Nro>& prev) {
             if (g_cancel) return;
             struct stat st;
             if (stat(p.c_str(), &st) != 0) return;
+            const bool star = access(starPath(p).c_str(), F_OK) == 0;
             for (auto& o : old)                       // не змінився — беремо готове
-                if (o.size == u64(st.st_size) && o.path == p) { o.same = true; o.mtime = u64(st.st_mtime); out.push_back(std::move(o)); o.path.clear(); return; }
-            Nro r; r.path = p; r.size = u64(st.st_size); r.mtime = u64(st.st_mtime);
+                if (o.size == u64(st.st_size) && o.path == p) { o.same = true; o.star = star; o.mtime = u64(st.st_mtime); out.push_back(std::move(o)); o.path.clear(); return; }
+            Nro r; r.path = p; r.star = star; r.size = u64(st.st_size); r.mtime = u64(st.st_mtime);
             if (readNro(p.c_str(), r)) { out.push_back(std::move(r)); reread++; }
         };
         if (DIR* d = opendir("sdmc:/switch")) {
@@ -1248,6 +1270,9 @@ std::vector<Nro> takeNros() {
     for (const auto& path : deletedDuringScan)
         std::erase_if(nroList, [&](const Nro& n) { return n.path == path; });
     deletedDuringScan.clear();
+    for (const auto& [path, on] : starredDuringScan)
+        for (auto& n : nroList) if (n.path == path) n.star = on;
+    starredDuringScan.clear();
     return std::move(nroList);
 }
 

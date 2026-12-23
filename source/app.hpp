@@ -568,6 +568,11 @@ private:
     int allCur = 0;
     bool cardActive(CardRef c) const { return c.hb ? activeNro(nros[c.index].path) : isActive(lv(c.index)); }
     bool isAppSlot(CardRef c) const { return !c.hb && tiles[view[lv(c.index)]].g.id == sys::kAppSlotId; }   // «Onyx Box» — обгортка, а не програма
+    // Закріплене — перше в кожній вкладці, а між собою — за вибраним порядком. Homebrew — зірочка поруч із .nro (спільна з hbmenu
+    // і Kefir Hub), ігри — pins.txt: рядки «час G <id>»
+    std::unordered_map<std::string,u64> gamePins;
+    bool pinned(CardRef c) const { return c.hb ? nros[c.index].star : gamePins.count(gameKey(tiles[view[lv(c.index)]].g.id)) > 0; }
+    void togglePin(const std::string& key);
     std::vector<CardRef> allCards;
     std::vector<std::string> allKeys;                     // ключі allCards з минулої збірки: щоб курсор лишався на тій самій картці
     std::vector<std::pair<std::string,u64>> allHb;
