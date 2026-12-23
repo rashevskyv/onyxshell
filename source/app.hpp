@@ -413,7 +413,7 @@ private:
     struct Playing { std::string name; const Image* icon = nullptr; Color tint{}; };
     Playing playing();
     std::string nroTitle(const std::string& path) const;
-    void closeModal() { zone = beforeModal; }
+    void closeModal() { zone = beforeModal; if (zone == ZTest) waitRelease = true; }   // B, що закрила вікно, — не «утримуйте, щоб вийти»
     void openQS();
     void launch(int idx);
     void startGame(int idx);
@@ -679,9 +679,20 @@ private:
     void openSettingsAt(int section) { openSettings(); si = section; sj = 0; buildSettings(); }
     void buildSettings();
     // Перевірка контролера й екрана, калібрування стіків (padtest.cpp)
-    struct { u64 held = 0, seen = 0; float exit = 0; std::bitset<32 * 18> cells; HidTouchScreenState ts{}; HidAnalogStickState stick[2]{}; } test;
-    struct { bool show = false, on = false, reset = false, begun = false; HidsysUniquePadId pad{}; u64 side = 0; u32 stage = 0; float at = 0; HidAnalogStickState pos{}; std::string name; } cal;
+    // Три сторінки: кнопки зі стіками, малювання пальцем (paint) і калібрування (cal.show). back — вихід веде на сторінку кнопок, а не в налаштування
+    struct {
+        u64 held = 0, seen = 0; float exit = 0; HidAnalogStickState stick[2]{};
+        HidTouchScreenState ts{}; HidTouchState from[16]{}, tapFrom{}, tapAt{}; bool tap = false;   // from — де торкнувся кожен палець; tap — один щойно відпустили
+        bool paint = false, back = false; std::bitset<32 * 18> cells;
+        struct Trail { u32 finger; std::vector<float> xy; }; std::vector<Trail> trails; int points = 0;
+    } test;
+    struct { bool show = false, on = false, reset = false, begun = false, back = false; HidsysUniquePadId pad{}; u64 side = 0, ring = 0; u32 stage = 0; float at = 0; HidAnalogStickState pos{}; std::string name; } cal;
+    bool testOpen() const { return zone == ZTest || (zone == ZModal && beforeModal == ZTest); }
     void openTest();
+    void openPaint();
+    void testTouch();
+    bool tapped(const Rect& r) const;
+    bool pressing(const Rect& r) const;
     void closeTest();
     void testInput(float dt, u64 held);
     void drawTest();
@@ -766,6 +777,7 @@ private:
     // --- малювання ---
     void draw(float dt);
     void drawTop(float dt);
+    void drawNotice(float dt);
     void drawDock();                                      // пігулка значків по центру внизу
     void backing(float x, float y, float w, float h, float r, int alpha = 110);   // підкладка капсул (лівий «острів» — темніший)
     float tabsA = 0, tabsShowAt = -10;                    // вкладки видно, поки ними користуються (L/R, стік на них), далі ховаються

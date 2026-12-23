@@ -217,7 +217,8 @@ void App::buildSettings() {
         }));
         s.items.push_back(action(T("Оновити контролери"), "", [](int) { sys::updateControllers(); }));
         endCard(s);
-        s.items.push_back(action(T("Перевірка кнопок і екрана"), "", [this](int) { openTest(); }));
+        s.items.push_back(action(T("Перевірка кнопок і стіків"), "", [this](int) { openTest(); }));
+        s.items.push_back(action(T("Перевірка екрана"), "", [this](int) { openPaint(); }));
         if (hosversionAtLeast(5, 0, 0)) {
             s.items.push_back(action(T("Калібрувати стік"), "", [this](int) { pickStick(false); }));
             s.items.push_back(action(T("Скинути калібрування стіка"), "", [this](int) { pickStick(true); }));

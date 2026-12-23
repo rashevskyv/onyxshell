@@ -1293,7 +1293,7 @@ int App::run() {
         lookThumbPoll();
         bgSync();
         sys::stage("begin frame");
-        hideUnderlay(zone == ZTest || (setA > .99f && (zone == ZSet || zone == ZModal)));   // та сама умова, що в draw(): налаштування закривають усе
+        hideUnderlay(testOpen() || (setA > .99f && (zone == ZSet || zone == ZModal)));   // та сама умова, що в draw(): налаштування закривають усе
         const auto msSince = [](u64 t) { return float(armTicksToNs(armGetSystemTick() - t)) / 1e6f; };
         const u64 tBegin = armGetSystemTick();
         if (firstFrame) sys::startupMark("first loop");       // перший прохід циклу: списки, стан, ввід
