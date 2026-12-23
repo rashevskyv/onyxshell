@@ -387,6 +387,45 @@ Power power() {
     return p;
 }
 
+Battery battery() {
+    Battery b;
+    if (okPsm) {
+        double v = 0; PsmChargerType ct{};
+        if (R_SUCCEEDED(psmGetRawBatteryChargePercentage(&v))) b.percent = float(v);
+        if (R_SUCCEEDED(psmGetBatteryAgePercentage(&v))) b.health = float(v);
+        if (R_SUCCEEDED(psmGetChargerType(&ct))) b.charger = int(ct);
+        bool enough = false;                                  // у доку тип зарядки може бути «не під'єднано», як і в power()
+        if (b.charger == PsmChargerType_Unconnected && R_SUCCEEDED(psmIsEnoughPowerSupplied(&enough)) && enough) b.charger = PsmChargerType_EnoughPower;
+    }
+    if (R_FAILED(i2cInitialize())) return b;
+    I2cSession s;
+    if (R_SUCCEEDED(i2cOpenSession(&s, I2cDevice_Max17050))) {
+        // Одним списком команд: номер регістра і два байти. Двома окремими викликами між ними встигає psm зі своїм читанням.
+        // Множники — для шунта 10 мОм, як у всіх Switch (формули ті самі, що в Kefir Hub)
+        bool dead = false;                                    // не відповіла один раз — решту не питаємо, щоб не тримати кадр
+        auto read = [&](u8 reg, float k, bool sign = false) {
+            const u8 cmd[] = { 0x40, 0x01, reg, 0xC1, 0x02 };
+            u16 v = 0;
+            for (int i = 0; i < 5 && !dead; i++) {
+                if (R_SUCCEEDED(i2csessionExecuteCommandList(&s, &v, sizeof v, cmd, sizeof cmd))) return (sign ? float(s16(v)) : float(v)) * k;
+                svcSleepThread(1'000'000);
+            }
+            dead = true;
+            return NAN;
+        };
+        b.left = read(0x05, .5f); b.full = read(0x10, .5f); b.design = read(0x18, .5f);
+        b.cycles = read(0x17, .01f);
+        b.current = read(0x0B, .15625f, true);
+        b.voltage = read(0x09, .000625f / 8);
+        b.temp = read(0x08, 1.f / 256, true);
+        const float tte = read(0x11, 1);                     // 5,625 с на одиницю; 0xFFFF — не розряджається
+        if (b.current < 0 && tte < 0xFFFF) b.minutes = int(tte * 5.625f / 60);
+        i2csessionClose(&s);
+    }
+    i2cExit();
+    return b;
+}
+
 Net net() {
     Net n;
     if (!okNifm) return n;

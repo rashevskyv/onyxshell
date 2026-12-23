@@ -1,7 +1,9 @@
 #include "ports.hpp"
 #include "app.hpp"
 #include "history.hpp"
+#include "icons.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace ui {
@@ -37,6 +39,7 @@ void App::deviceSettings() {
     section(T("Bluetooth-аудіо"), icons::Bluetooth, &App::audioItems);
     sets.back().groupStart = true;
     section(T("Пам’ять"), icons::Storage, &App::storageItems);
+    section(T("Акумулятор"), icons::Battery, &App::batteryItems);
     section(T("Дата й час"), icons::Clock, &App::clockItems);
     section(T("Телевізор"), icons::Screen, &App::tvItems);
     section(T("Сповіщення"), icons::History, &App::historyItems);
@@ -61,12 +64,12 @@ void App::settingsTick() {
         btmsysStopAudioDeviceDiscovery();
         audioScanning = false;
     }
-    if ((page == icons::Clock || page == icons::Bluetooth) && !pending) {
+    if ((page == icons::Clock || page == icons::Bluetooth || (page == icons::Battery && time - batteryAt >= 1)) && !pending) {
         auto& section = sets[si];
         const auto focus = section.items[sj].label;
         const auto count = section.items.size();
         section.items.clear(); section.note.clear();
-        if (page == icons::Clock) clockItems(section); else audioItems(section);
+        if (page == icons::Clock) clockItems(section); else if (page == icons::Battery) batteryItems(section); else audioItems(section);
         if (section.items.empty()) section.items.push_back(row(T("Недоступно"), ""));
         for (int i=0; i<int(section.items.size()); ++i) if (section.items[i].label==focus) { sj=i; break; }
         sj = std::clamp(sj,0,int(section.items.size())-1);
@@ -131,6 +134,30 @@ void App::audioItems(SetSection& s) {
     add(btmsysGetConnectedAudioDevices,8,true,true);
     add(btmsysGetPairedAudioDevices,10,false,true);
     if (audioScanning) add(btmsysGetDiscoveredAudioDevice,15,false,false);
+}
+
+void App::batteryItems(SetSection& s) {
+    batteryAt = time;
+    const auto b = sys::battery();
+    auto add = [&](const char* name, const char* format, float v) {
+        char buf[48]; snprintf(buf, sizeof buf, T(format), v);
+        s.items.push_back(row(name, std::isnan(v) ? "—" : buf));
+    };
+    static const char* const CHARGER[] = { "Не під'єднано", "Звичайна зарядка", "Слабка зарядка", "Несумісна зарядка" };
+    add(T("Заряд"), "%.1f%%", b.percent);
+    s.items.push_back(row(T("Живлення"), b.charger >= 0 && b.charger < 4 ? T(CHARGER[b.charger]) : "—"));
+    if (b.minutes >= 0) s.items.push_back(row(T("До розрядження"), b.minutes >= 60 ? i18n::fmt("%d год %d хв", b.minutes / 60, b.minutes % 60) : i18n::fmt("%d хв", b.minutes)));
+    s.items.back().cardEnd = true;
+    add(T("Стан акумулятора"), "%.0f%%", b.health);
+    add(T("Залишок"), "%.0f мА·год", b.left);
+    add(T("Повна місткість"), "%.0f мА·год", b.full);
+    add(T("Заводська місткість"), "%.0f мА·год", b.design);
+    add(T("Цикли зарядки"), "%.0f", b.cycles);
+    s.items.back().cardEnd = true;
+    add(T("Струм"), "%+.0f мА", b.current);
+    s.items.back().sub = T("Плюс — заряджається, мінус — розряджається");
+    add(T("Напруга"), "%.2f В", b.voltage);
+    add(T("Температура"), "%.1f °C", b.temp);
 }
 
 void App::clockItems(SetSection& s) {

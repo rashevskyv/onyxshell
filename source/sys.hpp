@@ -1,5 +1,6 @@
 #pragma once
 #include <switch.h>
+#include <cmath>
 #include <string>
 #include <vector>
 #include <mutex>
@@ -35,6 +36,16 @@ void refreshStats(std::vector<Game>& games, AccountUid user);
 
 struct Power { int percent = 0; bool charging = false; bool charger = false; bool docked = false; };
 Power power();
+
+// Акумулятор докладно: psm і мікросхема MAX17050 (лише читання). NAN — значення не прочиталось.
+struct Battery {
+    float percent = NAN, health = NAN;                      // %
+    int charger = -1;                                       // PsmChargerType
+    float left = NAN, full = NAN, design = NAN;             // мА·год
+    float cycles = NAN, current = NAN, voltage = NAN, temp = NAN;   // цикли, мА (мінус — розряджається), В, °C
+    int minutes = -1;                                       // до розрядження
+};
+Battery battery();
 
 struct Net { bool wifiEnabled = true; bool connected = false; int bars = 0; bool airplane = false; bool headset = false; };   // airplane — Wi-Fi і Bluetooth вимкнені (як «Літак» у панелі); headset — підключені Bluetooth-навушники
 Net net();

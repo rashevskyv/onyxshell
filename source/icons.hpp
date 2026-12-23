@@ -9,7 +9,7 @@
 namespace icons {
 
 enum Id { Album, Search, Controller, Settings, Homebrew, Power, Wifi, Bluetooth, Plane, Speaker, Sun, Moon, Restart, Kefir,
-          Joycons, Person, Amiibo, HomeScreen, LibGames, LibHomebrew, LibLayout, Clock, Screen, Storage, History, Card, Developer, ChevronRight, ChevronDown, COUNT };
+          Joycons, Person, Amiibo, HomeScreen, LibGames, LibHomebrew, LibLayout, Clock, Screen, Storage, History, Card, Developer, ChevronRight, ChevronDown, Battery, COUNT };
 
 constexpr float W = 2.4f;                 // товщина лінії в сітці 24×24
 
@@ -194,6 +194,8 @@ inline void draw(Pen& pen, Id id, float cx, float cy, float size) {
     case Homebrew:
         t.poly({ 5, 7.5f, 10, 12, 5, 16.5f }); t.poly({ 13, 17, 19, 17 });
         break;
+    case Battery:
+        t.poly({3,7,19,7,19,17,3,17,3,7}); t.poly({22,10.5f,22,13.5f}); t.poly({6.5f,10.5f,6.5f,13.5f}); t.poly({10,10.5f,10,13.5f}); break;
     case Power:
         t.arc(12, 12.8f, 7.6f, -55, 235); t.poly({ 12, 3.6f, 12, 11 });
         break;

@@ -268,6 +268,12 @@ static const char* const EN[][2] = {
     { "Відхиліть стік до упору вгору і відпустіть", "Tilt the stick fully up and release it" }, { "Повільно обертайте стік по колу до упору", "Slowly rotate the stick in full circles" },
     { "Зберігаю калібрування…", "Saving the calibration…" }, { "Калібрування збережено", "Calibration saved" }, { "Повернуто заводське калібрування", "Factory calibration restored" },
     { "Чутливість екрана", "Touchscreen sensitivity" }, { "Стилус", "Stylus" }, { "Стандартна", "Standard" },
+    // акумулятор
+    { "Акумулятор", "Battery" }, { "Заряд", "Charge" }, { "Живлення", "Power supply" }, { "До розрядження", "Time to empty" }, { "Стан акумулятора", "Battery health" },
+    { "Залишок", "Remaining" }, { "Повна місткість", "Full capacity" }, { "Заводська місткість", "Design capacity" }, { "Цикли зарядки", "Charge cycles" },
+    { "Струм", "Current" }, { "Плюс — заряджається, мінус — розряджається", "Plus: charging, minus: discharging" }, { "Напруга", "Voltage" }, { "Температура", "Temperature" },
+    { "Не під'єднано", "Not connected" }, { "Звичайна зарядка", "Standard charger" }, { "Слабка зарядка", "Low-power charger" }, { "Несумісна зарядка", "Unsupported charger" },
+    { "%.0f мА·год", "%.0f mAh" }, { "%+.0f мА", "%+.0f mA" }, { "%.2f В", "%.2f V" },
 };
 
 #include "i18n_data.inc"                                 // TR: усі мови, рядки в порядку EN (tools/i18n.py)

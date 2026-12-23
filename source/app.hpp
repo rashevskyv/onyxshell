@@ -704,6 +704,8 @@ private:
     void audioItems(SetSection& section);
     void storageItems(SetSection& section);
     void clockItems(SetSection& section);
+    void batteryItems(SetSection& section);
+    float batteryAt = 0;                                      // коли востаннє читали мікросхему акумулятора
     void tvItems(SetSection& section);
     void historyItems(SetSection& section);
     void settingsChange(int dir);
