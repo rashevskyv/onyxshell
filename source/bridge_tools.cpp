@@ -110,6 +110,7 @@ bool App::bridgeTools(const std::string& op) {
             zone=ZLib;
             setLibTab(op=="view games"?TabAll:TabHb);
         } else if (op=="view settings") openSettingsAt(0);
+        else if (op=="view test") { openSettingsAt(0); openTest(); }
         else return reject("Unknown view");
         hits.clear();hintHits.clear();
         return done("OK");

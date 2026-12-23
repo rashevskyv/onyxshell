@@ -268,7 +268,7 @@ void App::drawHints() {
             add("A", active ? T("Продовжити") : T("Запустити"));
         } else if (collOf(libTab) >= 0) add("A",T("Змінити склад"));
         break;
-    case ZLock: break;
+    case ZLock: case ZTest: break;
     case ZBg:
         add("B", T("Назад"));
         if (bgAlbum) { if (!albumShots.empty()) add("A", T("Зробити фоном")); }
@@ -883,6 +883,7 @@ void App::draw(float dt) {
     if (!moveFrom.empty() && zone != ZMove && zone != ZModal) endTabMove(false);   // переміщення перервали (HOME, сон, гра) — порядок як був
     updateAccent(dt);
     if (drawBgScreen(dt)) return;                             // вибір фону (bg_picker.cpp)
+    if (zone == ZTest) { drawTest(); return; }
     if (setA > .99f && (zone == ZSet || zone == ZModal)) {   // налаштування закривають усе — ні ряду, ні фону не малюємо
         // (живий фон тут малювався під непрозорим сірим фоном налаштувань — шейдер на весь екран без жодного видимого пікселя)
         drawSettings(dt);

@@ -1,5 +1,6 @@
 #pragma once
 #include "bridge_saves.hpp"
+#include <bitset>
 // Інтерфейс onyxshell: спільні типи, константи й клас App. Реалізація — app.cpp, home.cpp, modal.cpp, settings.cpp.
 #include "gfx.hpp"
 #include "sys.hpp"
@@ -100,7 +101,7 @@ struct Modal {
     bool partConfirm = false, backToOptions = false, lookSheet = false;
     float fromX = 0, fromY = 0, fromW = 0;                    // вікно виростає з плитки (екранний квадрат), fromW 0 — з центру   // backToOptions: B — назад до опцій гри
 };
-enum Zone { ZTop, ZModal, ZLock, ZSet, ZLib, ZBg, ZMove };   // ZMove — переміщення вкладки бібліотеки
+enum Zone { ZTop, ZModal, ZLock, ZSet, ZLib, ZBg, ZMove, ZTest };   // ZMove — переміщення вкладки бібліотеки, ZTest — перевірка контролера (padtest.cpp)
 enum HitKind { HTopItem, HOpt, HShade, HBlock, HSetSec, HSetItem, HTopIcon, HLib, HLibTab, HBgCard, HBgInfo };
 
 // Налаштування: розділи ліворуч, пункти праворуч.
@@ -677,6 +678,17 @@ private:
     static constexpr int SetNetwork = 2;                  // розділи налаштувань: 0 Оболонка, 1 Бібліотека, 2 Інтернет…
     void openSettingsAt(int section) { openSettings(); si = section; sj = 0; buildSettings(); }
     void buildSettings();
+    // Перевірка контролера й екрана, калібрування стіків (padtest.cpp)
+    struct { u64 held = 0, seen = 0; float exit = 0; std::bitset<32 * 18> cells; HidTouchScreenState ts{}; HidAnalogStickState stick[2]{}; } test;
+    struct { bool show = false, on = false, reset = false, begun = false; HidsysUniquePadId pad{}; u64 side = 0; u32 stage = 0; float at = 0; HidAnalogStickState pos{}; std::string name; } cal;
+    void openTest();
+    void closeTest();
+    void testInput(float dt, u64 held);
+    void drawTest();
+    void pickStick(bool reset);
+    void startCal(HidsysUniquePadId pad, u64 side, const std::string& name, bool reset);
+    void calTick();
+    void stopCal();
     void deviceSettings();
     void settingsTick();
     void removeProfile(AccountUid uid, std::string name);

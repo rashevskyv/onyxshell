@@ -669,6 +669,7 @@ void App::press(u64 k) {
         return;
     }
     if (zone == ZBg) { bgPickerPress(k); return; }
+    if (zone == ZTest) { if (k & HidNpadButton_B) closeTest(); return; }   // лише Onyx Bridge: справжні кнопки читає testInput
     if (zone == ZMove) {
         if (k & (HidNpadButton_A | HidNpadButton_B)) { snd::play((k & HidNpadButton_A) ? snd::Decide : snd::Back); endTabMove(k & HidNpadButton_A); zone = ZLib; }
         else if (k & (HidNpadButton_L | HidNpadButton_AnyLeft)) moveTab(-1);
@@ -798,6 +799,7 @@ void App::press(u64 k) {
 }
 
 void App::input(float dt) {
+    if (cal.on && zone != ZTest) stopCal();                  // вийшли через HOME
     if (waitRelease) {
         padUpdate(&pad);
         if (padGetButtons(&pad) & 0xFFFF) return;             // 16–23 — відхилення стіків, їх не чекаємо
@@ -806,6 +808,7 @@ void App::input(float dt) {
     padUpdate(&pad);
     u64 down = padGetButtonsDown(&pad), held = padGetButtons(&pad);
     if (held) lastInputAt = time;                            // підказки знову видно, поки щось натиснуто
+    if (zone == ZTest) { testInput(dt, held); return; }
 
     // Як у стоковому qlaunch: замінюємо сирі діагональні псевдокнопки стіка з HOS на 4-позиційний фільтр
     // із вузьким вертикальним конусом і блокуванням осі під час гортання вліво/вправо, щоб не зривало в док чи профіль.
@@ -1093,6 +1096,7 @@ void App::park() {
     if (zone == ZModal) closeModal();
     modal = {}; modalA = 0; pending = nullptr;
     stopAudioScan();
+    stopCal();
     bridge::finishSave(true);
     if (dirty) { cfg.save(); dirty = false; }
     pauseNet();
@@ -1289,7 +1293,7 @@ int App::run() {
         lookThumbPoll();
         bgSync();
         sys::stage("begin frame");
-        hideUnderlay(setA > .99f && (zone == ZSet || zone == ZModal));   // та сама умова, що в draw(): налаштування закривають усе
+        hideUnderlay(zone == ZTest || (setA > .99f && (zone == ZSet || zone == ZModal)));   // та сама умова, що в draw(): налаштування закривають усе
         const auto msSince = [](u64 t) { return float(armTicksToNs(armGetSystemTick() - t)) / 1e6f; };
         const u64 tBegin = armGetSystemTick();
         if (firstFrame) sys::startupMark("first loop");       // перший прохід циклу: списки, стан, ввід

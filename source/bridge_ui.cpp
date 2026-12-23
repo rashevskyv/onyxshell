@@ -36,7 +36,7 @@ void App::bridgeInput(float dt) {
         svcGetInfo(&limit, InfoType_TotalMemorySize, CUR_PROCESS_HANDLE, 0);
         svcGetInfo(&used, InfoType_UsedMemorySize, CUR_PROCESS_HANDLE, 0);
         const char* screen = zone == ZLib ? (collOf(libTab) >= 0 ? "collection" : libTab == TabHb ? "homebrew" : libTab == TabAll ? "games" : "recent") :
-            zone == ZSet ? "settings" : zone == ZModal ? "dialog" : zone == ZTop ? "top bar" : "other";
+            zone == ZSet ? "settings" : zone == ZModal ? "dialog" : zone == ZTop ? "top bar" : zone == ZTest ? "controller test" : "other";
         char buf[384];
         snprintf(buf, sizeof(buf), "{\"version\":\"%s\",\"build\":\"%s\",\"screen\":\"%s\","
             "\"focus\":%d,\"items\":%d,\"scroll_px\":%.1f,\"fps\":%.1f,"
@@ -64,6 +64,10 @@ void App::bridgeInput(float dt) {
         captureFrame = true;
         return;
     }
+    if (cal.on && op != "key b") {                           // інша сторінка чи вікно обірвали б калібрування стіка
+        bridge::reply("Finish the stick calibration on the Switch first", false);
+        return;
+    }
     if (!restart && (bridgeDiagnostics(op) || bridgeTools(op))) return;
     if (op.starts_with("key ")) {
         u64 key = 0;
@@ -76,7 +80,7 @@ void App::bridgeInput(float dt) {
         if (op == "key b") key = HidNpadButton_B;
         if (op == "key a" && ((zone == ZTop && topSel == TopSettings) ||
                              (zone == ZSet && !setInItems))) key = HidNpadButton_A;
-        if (!key || (sliding() && (key == HidNpadButton_Left || key == HidNpadButton_Right))) {
+        if (!key || (zone == ZTest && key != HidNpadButton_B) || (sliding() && (key == HidNpadButton_Left || key == HidNpadButton_Right))) {
             bridge::reply("Only menu navigation is allowed",false);
             return;
         }
