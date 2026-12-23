@@ -687,12 +687,16 @@ void App::press(u64 k) {
             if (k & HidNpadButton_B) { snd::play(snd::Back); zone = ZTop; topSel = TopSettings; }   // назад — на шестерню, звідки прийшли
             return;
         }
+        if (sliding()) {                                      // повзунок у роботі: ← → змінюють, A чи B — готово
+            if (const int d = (k & HidNpadButton_AnyRight) ? 1 : (k & HidNpadButton_AnyLeft) ? -1 : 0) settingsChange(d);
+            else if (k & (HidNpadButton_A | HidNpadButton_B)) { snd::play((k & HidNpadButton_A) ? snd::Decide : snd::Back); setSlide = -1; }
+            return;
+        }
         if (k & HidNpadButton_AnyUp) sj = std::max(0, sj - 1);
         if (k & HidNpadButton_AnyDown) sj = std::min(ni - 1, sj + 1);
         if (page) { const int to = std::clamp(sj + page, 0, std::max(0, ni - 1)); if (to == sj) snd::play(snd::Limit); sj = to; return; }
         const auto it = sets[si].items[sj].kind;
-        if (k & HidNpadButton_AnyLeft) { if (it == SChoice) { pressFx("set" + std::to_string(sj), false); settingsChange(-1); } else setInItems = false; }
-        if ((k & HidNpadButton_AnyRight) && it == SChoice) { pressFx("set" + std::to_string(sj), false); settingsChange(1); }
+        if (k & HidNpadButton_AnyLeft) { setInItems = false; return; }   // ← → лише між розділами й пунктами; значення міняють через A
         if ((k & HidNpadButton_A) && it != SInfo) {
             bool act = it == SAction;
             pressFx("set" + std::to_string(sj), act);
@@ -981,6 +985,7 @@ void App::handleTap(float x, float y) {
         case HSetSec:
             openSection(h.idx); return;
         case HSetItem: {
+            if (sj != h.idx) setSlide = -1;
             setInItems = true; sj = h.idx;
             if (sj < 0 || sj >= int(sets[si].items.size())) { sj=0; return; }
             const SetItem& it = sets[si].items[sj];

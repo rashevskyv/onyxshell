@@ -304,7 +304,7 @@ private:
     bool touching = false; float tx0 = 0, ty0 = 0, tx = 0, ty = 0;
     enum Drag { DNone, DLib, DLibBar, DSettings, DSettingsList, DSetNav, DBgStrip } drag = DNone;
     int sectionAt(float x, float y) const { for (auto& q : hits) if (q.kind == HSetSec && x >= q.r.x && x < q.r.x + q.r.w && y >= q.r.y && y < q.r.y + q.r.h) return q.idx; return -1; }
-    void openSection(int i) { if (i != si) { si = i; sj = 0; setScroll = 0; buildSettings(); snd::play(snd::Touch); } setInItems = false; navFollow = true; }
+    void openSection(int i) { if (i != si) { si = i; sj = 0; setScroll = 0; buildSettings(); snd::play(snd::Touch); } setInItems = false; setSlide = -1; navFollow = true; }
     struct SwipeList {
         Rect area{};
         float limit = 0, start = 0;
@@ -431,6 +431,8 @@ private:
     // --- налаштування ---
     std::vector<SetSection> sets;
     int si = 0, sj = 0; bool setInItems = false;
+    int setSlide = -1;                                    // рядок повзунка, який зараз рухають (A — почати, B — закінчити)
+    bool sliding() const { return zone == ZSet && setInItems && setSlide == sj && sj < int(sets[si].items.size()) && sets[si].items[sj].pct >= 0; }
     int versionTaps = 0;
     float versionDeadline = 0;
     bool bridgeDiagnostics(const std::string& op);
@@ -655,7 +657,7 @@ private:
     int lv(int k) const { return k >= 0 && k < int(libOrd.size()) ? libOrd[k] : k; }
     // Бібліотека — і є головний екран: зона ZLib, головна вкладка. snap — без анімації переходу (старт меню).
     void goMainTab(bool snap) {
-        zone = ZLib; setInItems = false;
+        zone = ZLib; setInItems = false; setSlide = -1;
         if (libTab != mainTab) setLibTab(mainTab);
         if (snap) { libSwitch = 1; libTabSp = { float(tabPos(libTab)), 0.f }; }
     }

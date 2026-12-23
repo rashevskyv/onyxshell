@@ -90,7 +90,7 @@ void App::buildSettings() {
                 int i = ((cur + d) % n + n) % n;
                 while (bgs[i].blocked) i = (i + dir + n) % n;   // завеликі файли пропускаємо (вбудовані є завжди)
                 applyBg(i); }, names, cur));
-            s.items.back().open = [this] { openBgPicker(); };   // A — екран з прев'ю, ← → — як і раніше, по черзі
+            s.items.back().open = [this] { openBgPicker(); };   // A — екран з прев'ю
         }
         SetItem dim = choice(T("Затемнення фону"), std::to_string(cfg.dim) + "%", [this](int d) { cfg.dim = std::clamp(cfg.dim + 10 * d, 0, 90); markDirty(); });
         dim.pct = cfg.dim;
@@ -369,7 +369,7 @@ void App::openSettings() {
     // нові файли в папці фонів підхоплюються при кожному відкритті
     refreshBgs();
     buildSettings();
-    setInItems = false; sj = 0; setScroll = 0;
+    setInItems = false; setSlide = -1; sj = 0; setScroll = 0;
     zone = ZSet;
 }
 
@@ -405,6 +405,7 @@ void App::settingsChange(int dir) {
         if (it.cur >= 0 && it.cur < int(modal.opts.size())) mi = it.cur;
         return;
     }
+    if (it.kind == SChoice && it.pct >= 0 && !dir) { setSlide = sliding() ? -1 : sj; return; }   // A чи торкання — взяти повзунок або відпустити
     if (it.kind == SChoice) { if (!dir) return; it.change(dir); snd::play(snd::SliderTick); }
     else if (dir) return;                             // ←/→ змінюють лише вибір
     else if (it.kind == SToggle) { it.change(0); snd::play(it.on ? snd::ToggleOff : snd::ToggleOn); }
@@ -499,7 +500,7 @@ void App::drawSettings(float dt) {
         // Keep the nearest fully visible item selected without moving the list back.
         while (sj+1 < int(ys.size()) && ys[sj] < setScroll) ++sj;
         while (sj > 0 && ys[sj] + rowH(sec.items[sj]) > setScroll + viewH) --sj;
-        setInItems = true;
+        setInItems = true; setSlide = -1;
     } else if (setInItems && !sec.items.empty()) {
         const float top = ys[sj], bot = top + rowH(sec.items[sj]);
         target = sj == int(sec.items.size()) - 1 ? maxScroll : std::clamp(setScroll, bot - viewH, top);
@@ -525,7 +526,7 @@ void App::drawSettings(float dt) {
         if (!bottom) fillRect(RX + 22, y + h, RW - 44, 1, BG);           // лінія до наступного рядка картки
         const float ps = f ? pressScale("set" + std::to_string(i)) : 1.f;
         const float dw = RW * (1 - ps) / 2, dh = h * (1 - ps) / 2;
-        if (f) { fillRound(RX + dw, y + dh, RW - 2 * dw, h - 2 * dh, rr, rgb(C_ROW_HI)); if (zone == ZSet) focusRect(RX + dw, y + dh, RW - 2 * dw, h - 2 * dh, rr); }
+        if (f) { fillRound(RX + dw, y + dh, RW - 2 * dw, h - 2 * dh, rr, rgb(C_ROW_HI)); if (zone == ZSet && !sliding()) focusRect(RX + dw, y + dh, RW - 2 * dw, h - 2 * dh, rr); }
         const float lx = RX + 22, rx = RX + RW - 22;
         const auto& wrap = subLines(it);
         const int nSub = int(wrap.size());
@@ -546,9 +547,11 @@ void App::drawSettings(float dt) {
         case SChoice:
             if (it.pct >= 0) {                               // відсотки — короткий повзунок
                 const float tw = 150, tx = rx - 46 - tw, p = std::clamp(it.pct / 100.f, 0.f, 1.f);
+                const bool live = f && sliding();            // повзунок у руках: рамка переходить з рядка на нього, доріжка — кольору акценту
                 fillRound(tx, cy - 3, tw, 6, 3, TRK);
-                fillRound(tx, cy - 3, std::max(6.f, tw * p), 6, 3, INK);
+                fillRound(tx, cy - 3, std::max(6.f, tw * p), 6, 3, live ? accent() : INK);
                 fillCircle(tx + tw * p, cy, f ? 12 : 10, INK);
+                if (live) focusRect(tx - 14, cy - 14, tw + 28, 28, 14);
                 textMid(std::to_string(it.pct) + "%", 15, Regular, rx, cy, INK2, Right);
             } else {                                          // значення й шевронка «⌄»: A відкриває список
                 const Color cc = f ? INK : INK3;

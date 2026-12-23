@@ -76,7 +76,7 @@ void App::bridgeInput(float dt) {
         if (op == "key b") key = HidNpadButton_B;
         if (op == "key a" && ((zone == ZTop && topSel == TopSettings) ||
                              (zone == ZSet && !setInItems))) key = HidNpadButton_A;
-        if (!key || (zone == ZSet && setInItems && (key == HidNpadButton_Left || key == HidNpadButton_Right))) {
+        if (!key || (sliding() && (key == HidNpadButton_Left || key == HidNpadButton_Right))) {
             bridge::reply("Only menu navigation is allowed",false);
             return;
         }
