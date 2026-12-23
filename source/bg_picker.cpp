@@ -266,7 +266,7 @@ void App::leaveBgPicker(bool keep) {
     closeBgPicker(keep);
     if (bgPickTab >= 0) {                                    // відкрили з вигляду вкладки — туди й назад, на той самий рядок
         beforeModal = ZLib; zone = ZModal; bgA = 0;
-        tabLookMenu(); lookRow = 3;
+        tabLookMenu(); lookRow = LookBg;
         return;
     }
     bgBack = true; zone = ZSet;

@@ -30,7 +30,7 @@ struct Config {
     // Бібліотека (вона ж головний екран)
     std::string mainTab = "all";    // головна вкладка: all / homebrew / c:<назва колекції>
     bool libHoriz = true;           // прокрутка: горизонтальна (типово — один ряд, як колишній головний) чи вертикальна
-    int libRows = 1;                // горизонтально — рядків, 1–3; вертикально 4 — список, 5 — деталі, решта — сітка
+    int libRows = 1;                // горизонтально — рядків, 1–3, далі 6 — сітка, 7 — список, 8 — деталі; вертикально 4 — список, 5 — деталі, решта — сітка
     int libSize = 2;                // розмір плиток: 0 — малі, 1 — звичайні, 2 — великі (типово)
     // свій вигляд вкладки (ключ як у mainTab): код = горизонтальна·100 + рядки·10 + розмір; немає запису — як вище
     std::vector<std::pair<std::string,int>> looks;
@@ -72,7 +72,7 @@ struct Config {
             else if (k == "lang") lang = atoi(v.c_str());
             else if (k == "maintab") mainTab = v;
             else if (k == "libhoriz") libHoriz = v == "1";
-            else if (k == "librows") libRows = std::clamp(atoi(v.c_str()), 1, 5);
+            else if (k == "librows") libRows = std::clamp(atoi(v.c_str()), 1, 8);
             else if (k == "libsize") libSize = std::clamp(atoi(v.c_str()), 0, 2);
             else if (k == "look") {                       // look=код|вкладка
                 const size_t bar = v.find('|');

@@ -112,13 +112,13 @@ void App::changeLook(int tab, int code) {
 }
 
 // Вигляд вкладки — панель знизу: сітку над нею видно, і вона міняється одразу. Рядки: вмикач «Лише для цієї вкладки» (вимкнений —
-// міняється спільний вигляд, той самий, що в налаштуваннях), розкладка, розмір плиток, фон. ↑↓ — рядок, ←→ — значення.
-// Фон від вмикача не залежить: A — вибрати, X — знову як усюди.
-// opts — для дотику: OptOwn вмикач, з OptLayout розкладки (LAYOUTS), з OptSize три розміри, OptBg фон, OptBgReset фон як усюди.
+// міняється спільний вигляд, той самий, що в налаштуваннях), розкладка, гортання вбік чи вниз, розмір плиток, фон. ↑↓ — рядок,
+// ←→ — значення. Фон від вмикача не залежить: A — вибрати, X — знову як усюди.
+// opts — для дотику: OptOwn вмикач, з OptLayout розкладки (LAYOUTS), з OptScroll «Убік» і «Вниз», з OptSize три розміри, OptBg фон, OptBgReset фон як усюди.
 namespace {
 constexpr auto& LAYOUTS = LibraryScroll::LAYOUTS;
 constexpr int NLAYOUTS = LibraryScroll::NLAYOUTS;
-enum : int { OptOwn, OptLayout, OptSize = OptLayout + NLAYOUTS, OptBg = OptSize + 3, OptBgReset };
+enum : int { OptOwn, OptLayout, OptScroll = OptLayout + NLAYOUTS, OptSize = OptScroll + 2, OptBg = OptSize + 3, OptBgReset };
 int layoutOf(int code) { return LibraryScroll::layoutOf(code); }
 }
 int App::sharedLook() const { return (cfg.libHoriz ? 100 : 0) + cfg.libRows * 10 + cfg.libSize; }
@@ -131,14 +131,16 @@ void App::tabLookMenu() {
     const int tab = libTab;
     Modal m{ i18n::fmt("Вигляд вкладки «%s»", tabName(tab).c_str()), "", {} };
     m.lookSheet = true;
-    m.opts.push_back({ "", "", false, [this, tab] { setLook(tab, lookOf(tab) >= 0 ? -1 : lookCode(tab)); lookRow = 0; } });
-    for (const auto& l : LAYOUTS)
-        m.opts.push_back({ "", "", false, [this, tab, code = l.code] { changeLook(tab, code + lookCode(tab) % 10); lookRow = 1; } });
+    m.opts.push_back({ "", "", false, [this, tab] { setLook(tab, lookOf(tab) >= 0 ? -1 : lookCode(tab)); lookRow = LookOwn; } });
+    for (int k = 0; k < NLAYOUTS; k++)
+        m.opts.push_back({ "", "", false, [this, tab, k] { changeLook(tab, LibraryScroll::withLayout(lookCode(tab), k)); lookRow = LookLayout; } });
+    for (const bool side : { true, false })
+        m.opts.push_back({ "", "", false, [this, tab, side] { changeLook(tab, LibraryScroll::withSide(lookCode(tab), side)); lookRow = LookScroll; } });
     for (int k = 0; k < 3; k++)
-        m.opts.push_back({ "", "", false, [this, tab, k] { changeLook(tab, lookCode(tab) / 10 * 10 + k); lookRow = 2; } });
+        m.opts.push_back({ "", "", false, [this, tab, k] { changeLook(tab, lookCode(tab) / 10 * 10 + k); lookRow = LookSize; } });
     m.opts.push_back({ "", "", false, [this, tab] { closeModal(); refreshBgs(); openBgPicker(tab); bgDip = .8f; } });
-    m.opts.push_back({ "", "", false, [this, tab] { setTabBg(tab, ""); lookRow = 3; } });
-    lookRow = 1;
+    m.opts.push_back({ "", "", false, [this, tab] { setTabBg(tab, ""); lookRow = LookBg; } });
+    lookRow = LookLayout;
     openModal(std::move(m));
 }
 
@@ -147,20 +149,24 @@ void App::lookSheetPress(u64 k) {
     if (k & (HidNpadButton_B | HidNpadButton_Minus)) { snd::play(snd::Back); closeModal(); return; }
     const int row = lookRow;
     if (k & HidNpadButton_AnyUp) lookRow = std::max(0, lookRow - 1);
-    if (k & HidNpadButton_AnyDown) lookRow = std::min(3, lookRow + 1);
+    if (k & HidNpadButton_AnyDown) lookRow = std::min<int>(LookBg, lookRow + 1);
     if (lookRow != row) { snd::play(snd::AccFocus); return; }
     const int dir = (k & HidNpadButton_AnyRight) ? 1 : (k & HidNpadButton_AnyLeft) ? -1 : 0;
-    if (lookRow == 0) { if (dir || (k & HidNpadButton_A)) { modal.opts[0].fn(); snd::play(snd::Decide); } return; }
-    if (lookRow == 3) {
+    if (lookRow == LookOwn) { if (dir || (k & HidNpadButton_A)) { modal.opts[OptOwn].fn(); snd::play(snd::Decide); } return; }
+    if (lookRow == LookBg) {
         if (k & HidNpadButton_A) { snd::play(snd::Decide); const auto open = modal.opts[OptBg].fn; open(); }   // копія: вікно закриється
         else if ((k & HidNpadButton_X) && ownBg(tab)) { modal.opts[OptBgReset].fn(); snd::play(snd::Decide); }
         return;
     }
     if (!dir) return;
-    if (lookRow == 1) {
+    if (lookRow == LookLayout) {
         const int next = layoutOf(c) + dir;
         if (next < 0 || next >= NLAYOUTS) { snd::play(snd::Limit); return; }
         modal.opts[OptLayout + next].fn();
+    } else if (lookRow == LookScroll) {
+        const bool side = dir < 0;
+        if (side == (c >= 100) || !LibraryScroll::bothWays(c)) { snd::play(snd::Limit); return; }
+        modal.opts[OptScroll + !side].fn();
     } else {
         const int next = c % 10 + dir;
         if (next < 0 || next > 2) { snd::play(snd::Limit); return; }
@@ -172,7 +178,7 @@ void App::lookSheetPress(u64 k) {
 void App::drawLookSheet(float a) {
     const int tab = libTab, c = lookCode(tab);
     const bool own = lookOf(tab) >= 0;
-    constexpr float W = 960, H = 270, X = (1280 - W) / 2, PAD = 32, SEG = 48, LBL = 148;
+    constexpr float W = 960, H = 310, ROW = 56, X = (1280 - W) / 2, PAD = 32, SEG = 48, LBL = 148;
     const float y0 = 720 - H + 40 * (1 - a);
     fillRect(0, 0, 1280, 720, rgb(0x000000, Uint8(70 * a)));                   // сітку видно: лише легке затемнення
     hits.push_back({ { 0, 0, 1280, y0 }, HShade, 0, 0 });
@@ -189,7 +195,7 @@ void App::drawLookSheet(float a) {
     fillRound(tx, ty, 46, 28, 14, mix(rgb(C_TRACK), accent(), lookKnob));
     fillCircle(tx + 14 + 18 * lookKnob, ty + 14, 11, mix(INK, knobOn(), lookKnob));
     hits.push_back({ { tx - 22 - ownW, ty - 10, 68 + ownW, 48 }, HOpt, 0, 0 });
-    if (lookRow == 0) shimmerStroke(1.f, tx - 7, ty - 7, 60, 42, 21);
+    if (lookRow == LookOwn) shimmerStroke(1.f, tx - 7, ty - 7, 60, 42, 21);
     // ряди-сегменти
     auto seg = [&](int row, float cy, const char* label, const std::vector<const char*>& names, int sel, int first) {
         textMid(T(label), 17, Medium, X + PAD, cy, INK2);
@@ -209,10 +215,14 @@ void App::drawLookSheet(float a) {
     };
     std::vector<const char*> layouts;
     for (const auto& l : LAYOUTS) layouts.push_back(l.name);
-    seg(1, y0 + 100, "Розкладка", layouts, layoutOf(c), OptLayout);
-    seg(2, y0 + 164, "Розмір плиток",{ "Малі", "Звичайні", "Великі" }, c % 10, OptSize);
+    float cy = y0 + 98;
+    seg(LookLayout, cy, "Розкладка", layouts, layoutOf(c), OptLayout);
+    if (LibraryScroll::bothWays(c)) seg(LookScroll, cy += ROW, "Гортання", { "Убік", "Вниз" }, c >= 100 ? 0 : 1, OptScroll);
+    else seg(LookScroll, cy += ROW, "Гортання", { "Убік" }, 0, OptScroll);          // ряди гортаються лише вбік
+    seg(LookSize, cy += ROW, "Розмір плиток",{ "Малі", "Звичайні", "Великі" }, c % 10, OptSize);
     if (!bgs.empty()) {                                       // фон: мініатюра й назва; свій — з кнопкою повернути спільний
-        const float cy = y0 + 228, sx = X + PAD + LBL, sw = W - 2 * PAD - LBL, g = 6, th = SEG - 2 * g, tw = th * 16 / 9;
+        cy += ROW;
+        const float sx = X + PAD + LBL, sw = W - 2 * PAD - LBL, g = 6, th = SEG - 2 * g, tw = th * 16 / 9;
         const bool mine = ownBg(tab) != nullptr;
         const std::string name = T(bgs[tabBg(tab)].name.c_str());
         textMid(T("Фон"), 17, Medium, X + PAD, cy, INK2);
@@ -233,7 +243,7 @@ void App::drawLookSheet(float a) {
             const float x2 = nx + textWidth(T("Як усюди"), 16, Semi) + 12;
             textMid(name, 16, Medium, x2, cy, INK3, Left, int(right - x2));
         }
-        if (lookRow == 3) shimmerStroke(1.f, sx - 5, cy - SEG / 2 - 5, sw + 10, SEG + 10, SEG / 2 + 5);
+        if (lookRow == LookBg) shimmerStroke(1.f, sx - 5, cy - SEG / 2 - 5, sw + 10, SEG + 10, SEG / 2 + 5);
     }
     nvgRestore(vg);
 }

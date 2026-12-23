@@ -615,7 +615,8 @@ private:
     int lookCode(int tab) const;                          // чинний код вигляду вкладки (свій чи з налаштувань)
     void lookSheetPress(u64 k);
     void drawLookSheet(float a);
-    int lookRow = 1; float lookKnob = 0;
+    enum : int { LookOwn, LookLayout, LookScroll, LookSize, LookBg };   // рядки панелі
+    int lookRow = LookLayout; float lookKnob = 0;
     void manageCollections();
     void nameCollection(int index, std::string key = {});
     void chooseCollection(std::string key);
@@ -669,6 +670,7 @@ private:
     }
     void drawLibrary(float dt);
     void drawLibGrid(int tab, float dx, float alpha, bool live, float dt);
+    void drawPageStrip(float a);
     void drawLibRow(int tab, float dx, float a0, bool live, float dt);   // один рядок — як колишній головний ряд
     struct CardInfo { std::string file, version, author, stat; };   // stat — розмір .nro чи час у грі; порожнє не показуємо
     CardInfo cardInfo(CardRef c) const;

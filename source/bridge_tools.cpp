@@ -121,7 +121,10 @@ bool App::bridgeTools(const std::string& op) {
         const LibraryScroll bar(libraryCount());
         libScroll=bar.limit*(pct*.01f);
         int& cur=cursorFor(libTab);
-        cur=bar.visibleIndex(cur,libScroll); syncSelection();
+        using L=LibraryScroll;                                // екранами visibleIndex іде щонайбільше на сусідній, як свайп
+        if (L::horizontal && L::rows>1) cur=std::clamp(int(std::lround(libScroll/L::pageW))*L::perPage(),0,std::max(0,libraryCount()-1));
+        else cur=bar.visibleIndex(cur,libScroll);
+        syncSelection();
         libBarTime=1.15f;
         return done("OK");
     }

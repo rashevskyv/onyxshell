@@ -138,8 +138,11 @@ void App::buildSettings() {
         std::vector<std::string> layouts; for (const auto& l : L::LAYOUTS) layouts.push_back(T(l.name));
         const int lay = L::layoutOf(sharedLook());
         s.items.push_back(choice(T("Розкладка"), layouts[lay], [this, lay](int d) {
-            cfg.looks.clear(); setSharedLook(L::LAYOUTS[((lay + d) % L::NLAYOUTS + L::NLAYOUTS) % L::NLAYOUTS].code + cfg.libSize); }, layouts, lay,
+            cfg.looks.clear(); setSharedLook(L::withLayout(sharedLook(), ((lay + d) % L::NLAYOUTS + L::NLAYOUTS) % L::NLAYOUTS)); }, layouts, lay,
             T("Те саме, що «Вигляд вкладки» на головному екрані")));
+        if (L::bothWays(sharedLook()))                        // ряди гортаються лише вбік
+            s.items.push_back(choice(T("Гортання"), cfg.libHoriz ? T("Убік") : T("Вниз"), [this](int d) {
+                if (d % 2) { cfg.looks.clear(); setSharedLook(L::withSide(sharedLook(), !cfg.libHoriz)); } }, { T("Убік"), T("Вниз") }, cfg.libHoriz ? 0 : 1));
         const char* sizes[3] = { T("Малі"), T("Звичайні"), T("Великі") };
         s.items.push_back(choice(T("Розмір плиток"), sizes[cfg.libSize], [this](int d) {
             cfg.looks.clear(); setSharedLook(sharedLook() / 10 * 10 + (cfg.libSize + d + 3) % 3); }, { sizes[0], sizes[1], sizes[2] }, cfg.libSize));

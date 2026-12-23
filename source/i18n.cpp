@@ -64,7 +64,7 @@ static const char* const EN[][2] = {
     { "Те саме, що «Вигляд вкладки» на головному екрані", "Same as “Tab layout” on the home screen" },
     { "Спільний вигляд для всіх вкладок", "Shared layout for all tabs" }, { "Ці вкладки мають свій вигляд; A — прибрати його", "These tabs have their own layout; press A to remove it" },
     { "Напис «Грає» на значку гри", "“Playing” label on the game icon" },
-    { "1 ряд", "1 row" }, { "2 ряди", "2 rows" }, { "3 ряди", "3 rows" }, { "Сітка", "Grid" },
+    { "1 ряд", "1 row" }, { "2 ряди", "2 rows" }, { "3 ряди", "3 rows" }, { "Сітка", "Grid" }, { "Гортання", "Scrolling" }, { "Убік", "Sideways" }, { "Вниз", "Down" },
     { "Список", "List" }, { "Деталі", "Details" }, { "%.1f МБ", "%.1f MB" }, { "%d год %d хв", "%d h %d min" }, { "%d хв", "%d min" },
     { "Прибрати з колекції", "Remove from collection" },
     { "Не вдалося зберегти колекції", "Could not save collections" },
