@@ -402,11 +402,7 @@ void App::buildAllCards() {
     const std::string keep = allCur >= 0 && allCur < int(allKeys.size()) ? allKeys[allCur] : "";
     allCards.clear();
     const std::string q = lowerAscii(query);
-    // Kefir Hub — інструмент, його місце в доці; форвардер Kefir щоразу ставить наново, тож ховаємо плитку, а не програму.
-    // Без hbmenu.nro кнопки в доці немає — плитка лишається. Пошук і колекції його бачать.
-    const bool hideKefir = hasHb && q.empty();
-    for (int k = 0; k < int(libOrd.size()); k++)
-        if (!hideKefir || !isKefirForwarder(tiles[view[libOrd[k]]].g) || (cfg.playingTile && isActive(libOrd[k]))) allCards.push_back({ false, k });
+    for (int k = 0; k < int(libOrd.size()); k++) allCards.push_back({ false, k });
     std::vector<std::pair<int,u64>> hb;                  // індекс у nros, час
     for (int k = 0; k < int(nros.size()); k++)
         for (const auto& e : allHb)
@@ -424,19 +420,25 @@ void App::buildAllCards() {
         return strcasecmp(cardName(a).c_str(), cardName(b).c_str()) < 0;
     });
     // Останнє відкрите (cfg.lastFirst) — перше за будь-якого порядку; запущене зараз — перше поготів. Час додавання в «Усі ігри»
-    // (when) тут не годиться: рахуємо лише запуски. Обгортка «Onyx Box» і форвардер Kefir Hub місця не забирають.
+    // (when) тут не годиться: рахуємо лише запуски. Обгортка «Onyx Box» місця не забирає.
+    int lead = 0;
     if (q.empty() && !allCards.empty() && (cfg.lastFirst || cfg.playingTile)) {
         const auto opened = [&](CardRef r) -> u64 {
             if (isAppSlot(r)) return 0;
             if (cardActive(r)) return ~0ull;
             if (!cfg.lastFirst) return 0;
             if (r.hb) return launchTime(nros[r.index].path);
-            const auto& g = tiles[view[lv(r.index)]].g;
-            return isKefirForwarder(g) ? 0 : playedAt(g);
+            return playedAt(tiles[view[lv(r.index)]].g);
         };
         const auto it = std::max_element(allCards.begin(), allCards.end(), [&](CardRef a, CardRef b) { return opened(a) < opened(b); });
-        if (opened(*it)) std::rotate(allCards.begin(), it, it + 1);
+        if (opened(*it)) { std::rotate(allCards.begin(), it, it + 1); lead = 1; }
     }
+    // Kefir Hub — інструмент, його місце в доці; форвардер Kefir щоразу ставить наново, тож ховаємо плитку, а не програму. Запущений чи
+    // відкритий останнім — перший, як усі: інакше після закриття плитка зникала на очах. Без hbmenu.nro кнопки в доці немає — плитка
+    // лишається. Пошук і колекції його бачать.
+    if (hasHb && q.empty())
+        allCards.erase(std::remove_if(allCards.begin() + lead, allCards.end(),
+                                      [&](CardRef r) { return !r.hb && isKefirForwarder(tiles[view[lv(r.index)]].g); }), allCards.end());
     std::vector<std::string> keys;
     keys.reserve(allCards.size());
     for (const auto& r : allCards) keys.push_back(cardKey(r));
