@@ -564,13 +564,13 @@ void App::drawCard(int tab, int pos, float tx, float ty, float w, float a, bool 
 }
 
 App::CardInfo App::cardInfo(CardRef c) const {
-    if (c.hb) {
+    const int m = int(c.hb ? nroPlay.of(nros[c.index].path) : tiles[view[lv(c.index)]].g.playMinutes);
+    const std::string played = m >= 60 ? i18n::fmt("%d год %d хв", m / 60, m % 60) : m > 0 ? i18n::fmt("%d хв", m) : "";
+    if (c.hb) {                                               // розмір — лише доки в програмі ще не грали
         const auto& n = nros[c.index];
-        return { n.path.substr(n.path.rfind('/') + 1), n.version, n.author, i18n::fmt("%.1f МБ", double(n.size) / 1048576) };
+        return { n.path.substr(n.path.rfind('/') + 1), n.version, n.author, m ? played : i18n::fmt("%.1f МБ", double(n.size) / 1048576) };
     }
-    const auto& g = tiles[view[lv(c.index)]].g;
-    const int m = int(g.playMinutes);
-    return { "", g.version, "", m >= 60 ? i18n::fmt("%d год %d хв", m / 60, m % 60) : m > 0 ? i18n::fmt("%d хв", m) : "" };
+    return { "", tiles[view[lv(c.index)]].g.version, "", played };
 }
 
 static std::string joinDots(std::initializer_list<std::string> parts) {

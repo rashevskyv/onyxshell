@@ -15,6 +15,7 @@ using namespace style;
 #include "homeipc.hpp"
 #include "bg.hpp"
 #include "library_scroll.hpp"
+#include "nro_play.hpp"
 #include "config.hpp"
 #include "version.hpp"
 #include "sound.hpp"
@@ -581,7 +582,9 @@ private:
     void buildAllCards();
     bool inAll(const std::string& path) const;
     void setInAll(const std::string& path, bool on);      // додати (час — зараз, тож у «Нещодавніх» стає першим) чи прибрати
-    void touchInAll(const std::string& path);             // запуск .nro з меню — запам'ятати час (для сортування «Останній запуск»)
+    void touchInAll(const std::string& path);             // .nro стартував з меню — запам'ятати час (для сортування «Останній запуск»)
+    NroPlay nroPlay;                                      // хвилини в .nro (файл nroplay.txt)
+    void countNro(const std::string& next = "");          // врахувати, скільки працював останній .nro; next — той, що стартує
     std::vector<int> hbOrd;                               // порядок вкладки Homebrew: індекси nros за cfg.sort
     // Час останнього запуску з меню: ключ — шлях .nro або «G <id гри>» (файл nrotimes.txt)
     std::unordered_map<std::string,u64> launchTimes;

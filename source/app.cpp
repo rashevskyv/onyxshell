@@ -95,6 +95,7 @@ void App::applyGames(std::vector<sys::Game> games) {
         failedId = 0;
     }
     invalidateSizes();
+    countNro();
     rebuildView();
     li = std::clamp(li, 0, std::max(0, int(libOrd.size()) - 1));
     for (int k = 0; k < int(libOrd.size()); ++k) if (tiles[view[lv(k)]].g.id == selected) li = k;
@@ -262,10 +263,12 @@ void App::startGame(int idx) {
     int r = sys::game::start(gid, g.startupUser, uid);
     resuming = launching = r > 0;
     if (r > 0) {                                          // гру створено: закриваємось, і ядро її стартує
-        if (gid != sys::kAppSlotId) touchLaunch(gameKey(gid));   // .nro запам'ятовує openNro
+        if (gid != sys::kAppSlotId) touchLaunch(gameKey(gid));
         else {
             runningNro = appNro;
             query.clear();
+            countNro(appNro);
+            touchInAll(appNro);
         }
     }
     // вибір гравця скасовано або помилка — екран запуску прибираємо
@@ -427,7 +430,6 @@ void App::powerDown(bool off) {
 
 // Onyx Box запускає .nro як застосунок. Режим аплета працює окремо.
 void App::openNro(const std::string& path, bool applet) {
-    touchInAll(path);
     if (sys::arm32(path)) {
         if (applet || !sys::forwarderReady()) { notify(T("Для 32-бітних NRO потрібен Onyx Box")); return; }
         FILE* f=fopen("romfs:/onyx32.bin","rb");
@@ -447,6 +449,7 @@ void App::openNro(const std::string& path, bool applet) {
         return;
     }
     if (!sys::launchNro(path.c_str())) { snd::play(snd::Error); return; }
+    touchInAll(path);
     closeToLoader();
 }
 
@@ -1122,6 +1125,7 @@ void App::park() {
         failedId = sys::homeArg();
         if (failedId == sys::kAppSlotId) failedGame = "Homebrew";
     }
+    countNro();
     rebuildView();
     reloadGames();                                            // час у грі й порядок — оновляться, коли меню вже на екрані
     sys::startScanNros(nros);                                 // поки меню не було на екрані, .nro могли додати, оновити чи видалити (Sphaira, FTP)
@@ -1207,7 +1211,7 @@ int App::run() {
         int reason = sys::game::poll();
         if (reason >= 0) {
             const std::string name = gid == sys::kAppSlotId ? nroTitle(runningNro) : nameOf(gid);
-            if (gid == sys::kAppSlotId) finishNro();
+            if (gid == sys::kAppSlotId) { finishNro(); countNro(); }
             if (reason != 0) notify(i18n::fmt("«%s» завершилась з помилкою", name.c_str()));   // звичайне закриття — без сповіщення
             for (auto& t : tiles) if (t.g.id == gid) { std::vector<sys::Game> one{ t.g }; sys::refreshStats(one, curUser >= 0 ? users[curUser].uid : AccountUid{}); t.g = one[0]; }
             rebuildView();
