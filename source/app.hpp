@@ -377,9 +377,9 @@ private:
     void startMorph() { morphT = .6f; }
     Rect focusRect{};                                     // екранний квадрат вибраної плитки
     // Те, що запущено, показуємо капсулою біля аватара або (cfg.playingTile) першою плиткою в «Усіх іграх». Плитки немає
-    // (пошук, .nro не зі списку) — лишається капсула.
+    // (інша вкладка, пошук, .nro не зі списку) — лишається капсула.
     bool playingPill() const {
-        return sys::game::active() && !(cfg.playingTile && std::any_of(allCards.begin(), allCards.end(), [&](CardRef c) { return cardActive(c) && !isAppSlot(c); }));
+        return sys::game::active() && !(cfg.playingTile && libTab == TabAll && std::any_of(allCards.begin(), allCards.end(), [&](CardRef c) { return cardActive(c) && !isAppSlot(c); }));
     }
     bool topShown(int item) const { return item == TopPlaying ? playingPill() : item == TopKefir ? hasHb : true; }
     void topMove(int dir) {                               // стіком між пунктами; приховані пропускаються
