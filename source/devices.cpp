@@ -154,7 +154,7 @@ void App::batteryItems(SetSection& s) {
     add(T("Заводська місткість"), "%.0f мА·год", b.design);
     add(T("Цикли зарядки"), "%.0f", b.cycles);
     s.items.back().cardEnd = true;
-    add(T("Струм"), "%+.0f мА", b.current);
+    add(T("Струм"), "%+.0f мА", std::round(b.current) + 0.f);   // + 0 — щоб не було «-0»
     s.items.back().sub = T("Плюс — заряджається, мінус — розряджається");
     add(T("Напруга"), "%.2f В", b.voltage);
     add(T("Температура"), "%.1f °C", b.temp);
