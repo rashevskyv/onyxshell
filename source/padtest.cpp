@@ -40,10 +40,12 @@ Result stickCmd(u32 cmd, const StickArg& in) { return serviceDispatchIn(hidsysGe
 enum : u32 { StageRight, StageBottom, StageLeft, StageTop, StageRotate, StageUpdate, StageDone, StageClear, StageCleared };
 constexpr const char* TILT = "Відхиліть стік до упору в бік стрілки й тримайте";
 const char* const STEP[] = {
-    TILT, TILT, TILT, TILT, "Зробіть стіком одне повне коло по самому краю", "Зберігаю калібрування…", "Калібрування збережено",
+    TILT, TILT, TILT, TILT, "Зробіть декілька повних кіл по самому краю й відпустіть стік", "Зберігаю калібрування…", "Калібрування збережено",
     "Зберігаю калібрування…", "Повернуто заводське калібрування",
 };
-bool calReady(const CalStick& c) { return c.on && (c.stage < StageRotate ? c.held >= HOLD : c.stage == StageRotate && c.ring == ring::FULL); }
+// Одного кола системі замало (перевірено на консолі): крок зараховує після кількох кіл поспіль, без відпускання
+constexpr int LAPS = 3;
+bool calReady(const CalStick& c) { return c.on && (c.stage < StageRotate ? c.held >= HOLD : c.stage == StageRotate && c.laps >= LAPS); }
 }
 
 void App::openTest() {
@@ -153,17 +155,20 @@ void App::calStep(CalStick& c, float dt) {
     const float x = c.pos.x * k, y = c.pos.y * k;
     const bool ready = calReady(c);
     c.peak = std::max(c.peak, std::hypot(x, y));
-    if (c.stage == StageRotate) c.ring = ring::sweep(c.ring, was.x * k, was.y * k, x, y);
-    else if (c.stage < StageRotate && !ready) c.held = ring::hold(c.held, x, y, c.stage, dt);
+    if (c.stage == StageRotate && !ready) {                   // коло — усі ділянки краю й щонайменше HOLD: надто швидкі кола система може не встигнути порахувати
+        c.ring = ring::sweep(c.ring, was.x * k, was.y * k, x, y);
+        if (std::hypot(x, y) >= ring::REACH) c.held += dt;
+        if (c.ring == ring::FULL && c.held >= HOLD) { c.laps++; c.ring = 0; c.held = 0; }
+    } else if (c.stage < StageRotate && !ready) c.held = ring::hold(c.held, x, y, c.stage, dt);
     if (!ready && calReady(c)) {
         sys::log("stick calibration: side %d stage %u ready", int(c.side), c.stage);
         c.again = false; c.away = 0;
         snd::play(snd::Focus);
-    } else if (ready) {                                       // стік відпустили, а система кроку не зарахувала — повторити
+    } else if (ready || (c.stage == StageRotate && (c.ring || c.laps))) {   // стік відпустили, а система кроку не зарахувала — повторити
         c.away = std::hypot(x, y) < ring::REACH ? c.away + dt : 0;
         if (c.away > HOLD) {
-            sys::log("stick calibration: side %d stage %u not accepted", int(c.side), c.stage);
-            c.held = 0; c.ring = 0; c.again = true;
+            sys::log("stick calibration: side %d stage %u not accepted, laps %d", int(c.side), c.stage, c.laps);
+            c.held = c.away = 0; c.ring = 0; c.laps = 0; c.again = true;
         }
     }
     u64 out = 0;
@@ -185,8 +190,8 @@ void App::calStep(CalStick& c, float dt) {
     if (done) { c.on = false; c.stage = cal.reset ? StageCleared : StageDone; }
     else if (fresh) { if (stage == c.stage) return; c.stage = stage; }
     else return;
-    sys::log("stick calibration: side %d stage %u, stick %.2f %.2f, before it: peak %.2f, held %.2f, ring %d", int(c.side), c.stage, x, y, c.peak, c.held, std::popcount(c.ring));
-    c.held = c.away = c.peak = 0; c.again = false;
+    sys::log("stick calibration: side %d stage %u, stick %.2f %.2f, before it: peak %.2f, held %.2f, laps %d, ring %d", int(c.side), c.stage, x, y, c.peak, c.held, c.laps, std::popcount(c.ring));
+    c.held = c.away = c.peak = 0; c.ring = 0; c.laps = 0; c.again = false;
     if (done) snd::play(snd::Decide);                         // решту кроків уже озвучило «відпускайте»
 }
 
@@ -274,7 +279,10 @@ void App::drawTest() {
                     const float a = (i + .12f + .38f * j) * 2 * float(M_PI) / ring::BINS;
                     xy[j * 2] = cx + std::cos(a) * (R + 8); xy[j * 2 + 1] = cy - std::sin(a) * (R + 8);
                 }
-                polyline(xy, 3, 6, c.stage > StageRotate || c.ring >> i & 1 ? rgb(C_BAT_CHARGE) : rgb(C_TRACK));
+                // з кожним колом ділянка зеленіша; повністю зелена — досить
+                const float part = c.stage > StageRotate ? 1.f : std::min(1.f, float(c.laps + int(c.ring >> i & 1)) / LAPS);
+                polyline(xy, 3, 6, rgb(C_TRACK));
+                if (part > 0) polyline(xy, 3, 6, withA(rgb(C_BAT_CHARGE), part));
             }
         const float beat = .5f + .5f * std::sin(time * 6);
         for (u32 i = 0; i < 4; i++) {
@@ -347,6 +355,7 @@ void App::drawTest() {
             auto say = [&](const char* s, Color color) { for (const auto& l : wrapText(s, 19, Medium, 480)) { textMid(l, 19, Medium, x, y, color, Center); y += 28; } };
             if (c.again) say(T("Не зараховано, повторіть"), INK);
             say(T(c.wait ? "Спершу відкалібруйте інший стік" : ready ? "Є! Тепер відпустіть стік" : STEP[c.stage]), ready ? rgb(C_BAT_CHARGE) : INK2);
+            if (c.on && c.stage == StageRotate) say((std::to_string(c.laps) + " / " + std::to_string(LAPS)).c_str(), ready ? rgb(C_BAT_CHARGE) : INK);
         }
         hint(calBusy() && !saved ? T("Скасувати") : T("Готово"), 0);   // збережений стік лишається збереженим, навіть коли другого не чіпали
         return;

@@ -265,7 +265,7 @@ static const char* const EN[][2] = {
     { "Кнопки SL і SR працюють, коли Joy-Con від'єднано від консолі.", "The SL and SR buttons work when the Joy-Con is detached from the console." },
     { "Геймпад", "Gamepad" }, { "лівий стік", "left stick" }, { "правий стік", "right stick" }, { "Під'єднайте контролер", "Connect a controller" },
     { "Не вдалося калібрувати стік", "Could not calibrate the stick" }, { "Відхиліть стік до упору в бік стрілки й тримайте", "Tilt the stick fully toward the arrow and hold it" },
-    { "Зробіть стіком одне повне коло по самому краю", "Make one full circle with the stick along the edge" }, { "Є! Тепер відпустіть стік", "Done! Now release the stick" },
+    { "Зробіть декілька повних кіл по самому краю й відпустіть стік", "Make several full circles along the edge, then release the stick" }, { "Є! Тепер відпустіть стік", "Done! Now release the stick" },
     { "Не зараховано, повторіть", "Not accepted, try again" }, { "Спершу відкалібруйте інший стік", "Calibrate the other stick first" },
     { "Зберігаю калібрування…", "Saving the calibration…" }, { "Калібрування збережено", "Calibration saved" }, { "Повернуто заводське калібрування", "Factory calibration restored" },
     { "Чутливість екрана", "Touchscreen sensitivity" }, { "Стилус", "Stylus" }, { "Стандартна", "Standard" },

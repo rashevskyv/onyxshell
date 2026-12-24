@@ -126,7 +126,7 @@ struct Hit { Rect r; HitKind kind; int idx, sub; };
 // held — скільки секунд стік на краю, away — скільки минуло, як його відпустили; again — система не зарахувала крок
 struct CalStick {
     bool show = false, wait = false, on = false, begun = false, refused = false, failed = false, again = false;
-    HidNpadIdType npad{}; HidsysUniquePadId pad{}; u64 side = 0, ring = 0; u32 stage = 0; float at = 0, held = 0, away = 0, peak = 0; HidAnalogStickState pos{}; std::string name;   // peak — найбільше відхилення за крок, для логу
+    HidNpadIdType npad{}; HidsysUniquePadId pad{}; u64 side = 0, ring = 0; u32 stage = 0; int laps = 0; float at = 0, held = 0, away = 0, peak = 0; HidAnalogStickState pos{}; std::string name;   // peak — найбільше відхилення за крок, для логу
 };
 
 // Дії доку під іграми (dockAction): Альбом, Kefir Hub / hbmenu, пошук, налаштування; контролери — індикатор унизу ліворуч.
