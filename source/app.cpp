@@ -810,7 +810,6 @@ void App::input(float dt) {
     padUpdate(&pad);
     u64 down = padGetButtonsDown(&pad), held = padGetButtons(&pad);
     if (held) lastInputAt = time;                            // підказки знову видно, поки щось натиснуто
-    if (zone == ZTest) { testInput(dt, held); return; }
 
     // Як у стоковому qlaunch: замінюємо сирі діагональні псевдокнопки стіка з HOS на 4-позиційний фільтр
     // із вузьким вертикальним конусом і блокуванням осі під час гортання вліво/вправо, щоб не зривало в док чи профіль.
@@ -846,6 +845,7 @@ void App::input(float dt) {
     stickPrev = stickHeld;
     held = (held & ~STICK_PSEUDO) | stickHeld;
     down = (down & ~STICK_PSEUDO) | stickDown;
+    if (zone == ZTest) { testInput(dt, held); return; }      // після фільтра: стік, нахилений на виході, — не нове натискання в налаштуваннях
     // повтор напрямків при утриманні
     const u64 dirs = HidNpadButton_AnyLeft | HidNpadButton_AnyRight | HidNpadButton_AnyUp | HidNpadButton_AnyDown;
     // хтось набирає комбінацію оверлею (Ultrahand/Tesla): кнопки комбінації меню не обробляє
