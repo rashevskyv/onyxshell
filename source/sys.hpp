@@ -28,6 +28,7 @@ struct Game {
 
 // Список ігор вантажиться у фоновому потоці: ns + pdm.
 struct GameStamp { u64 id, updated; };
+std::string nacpName(NacpStruct& nacp);              // назва мовою системи; стиснений блок назв розпаковує на місці; "" — назви немає
 void startLoadingGames(AccountUid user, std::vector<GameStamp> known = {});
 std::vector<Game> cachedGames();                    // список з кешу на картці — щоб меню мало ігри з першого кадру (без статистики)
 bool gamesReady();

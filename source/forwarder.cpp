@@ -182,8 +182,7 @@ struct Install {
         u64 size=0;
         if (R_FAILED(nsGetApplicationControlData(NsApplicationControlSource_Storage,kAppSlotId,data.get(),sizeof *data,&size))
             || size<sizeof(NacpStruct)) return false;
-        NacpLanguageEntry* lang=nullptr;
-        return R_SUCCEEDED(nacpGetLanguageEntry(&data->nacp,&lang)) && lang && !strcmp(lang->name,"Onyx Box");
+        return nacpName(data->nacp)=="Onyx Box";
     }
 
     // Оновлення без проміжку, коли Onyx Box зламаний: нові файли — поруч зі старими; потім один запис метаданих

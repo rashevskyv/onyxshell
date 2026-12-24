@@ -1,4 +1,5 @@
 #include "sys.hpp"
+#include "nacp_titles.hpp"
 #include <unordered_set>
 #include "haptics.hpp"
 #include "theme.hpp"
@@ -199,6 +200,7 @@ static void removeOldLogoCache() {
 // змінився (LastUpdated), а решту беремо звідси. Статистику гри (pdm) читаємо завжди — вона швидка й живе.
 namespace gamecache {
 constexpr const char* kPath = "sdmc:/config/onyxshell/cache/games.bin";
+constexpr char kMagic[] = "OGC2";   // OGC1 міг зберегти нерозпаковану назву (NACP нового формату) — такий файл не беремо
 struct Entry { u64 updated = 0; std::string name, version; u32 languages = 0; u8 startupUser = 0; std::vector<u8> jpg; };
 
 // У порядку файла (так їх записав останній повний список)
@@ -209,7 +211,7 @@ std::vector<std::pair<u64, Entry>> read() {
     char magic[4]; u32 n = 0;
     auto rd = [&](void* p, size_t k) { return fread(p, 1, k, f) == k; };
     auto rdStr = [&](std::string& s) { u16 len = 0; if (!rd(&len, 2)) return false; s.resize(len); return !len || rd(s.data(), len); };
-    if (rd(magic, 4) && !memcmp(magic, "OGC1", 4) && rd(&n, 4) && n < 4096)
+    if (rd(magic, 4) && !memcmp(magic, kMagic, 4) && rd(&n, 4) && n < 4096)
         for (u32 i = 0; i < n; i++) {
             u64 id = 0; Entry e; u32 jpg = 0;
             if (!rd(&id, 8) || !rd(&e.updated, 8) || !rd(&e.languages, 4) || !rd(&e.startupUser, 1) || !rdStr(e.name) || !rdStr(e.version)
@@ -232,7 +234,7 @@ void write(const std::unordered_map<u64, Entry>& all, const std::vector<u64>& id
     auto wrStr = [&](const std::string& s) { const u16 len = u16(std::min<size_t>(s.size(), 0xFFFF)); wr(&len, 2); wr(s.data(), len); };
     u32 n = 0;
     for (u64 id : ids) n += all.count(id);
-    wr("OGC1", 4); wr(&n, 4);
+    wr(kMagic, 4); wr(&n, 4);
     for (u64 id : ids) {
         const auto it = all.find(id);
         if (it == all.end()) continue;
@@ -266,6 +268,16 @@ std::vector<Game> cachedGames() {
         out.push_back(std::move(g));
     }
     return out;
+}
+
+std::string nacpName(NacpStruct& nacp) {
+    static_assert(sizeof nacp.lang_data == nacptitles::BLOCK && sizeof(NacpLanguageEntry) == nacptitles::ENTRY);
+    if (nacp.titles_data_format == 1) {
+        if (!nacptitles::unpack(reinterpret_cast<u8*>(&nacp.lang_data))) return "";
+        nacp.titles_data_format = 0;                     // далі це звичайні записи
+    }
+    NacpLanguageEntry* lang = nullptr;
+    return R_SUCCEEDED(nacpGetLanguageEntry(&nacp, &lang)) && lang ? lang->name : "";
 }
 
 void startLoadingGames(AccountUid user, std::vector<GameStamp> known) {
@@ -312,8 +324,7 @@ void startLoadingGames(AccountUid user, std::vector<GameStamp> known) {
                     u64 size = 0;
                     if (R_FAILED(nsGetApplicationControlData(NsApplicationControlSource_Storage,id,data.get(),sizeof(*data),&size))
                         || size < sizeof(NacpStruct)) return;
-                    NacpLanguageEntry* lang = nullptr;
-                    if (R_SUCCEEDED(nacpGetLanguageEntry(&data->nacp,&lang)) && lang) g.name = lang->name;
+                    g.name = nacpName(data->nacp);
                     if (g.name.empty()) { char b[32]; snprintf(b,sizeof b,"%016lX",id); g.name=b; }
                     // A failed verification must not expose the internal title as a game.
                     if (id == kAppSlotId && g.name == "Onyx Box") return;
