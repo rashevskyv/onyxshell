@@ -3,33 +3,24 @@
 // оверлей читає, коли відкривається, — рамка фокуса й підсвітка однакові всюди. Мова — у config.ini (lang=).
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 namespace theme {
 inline const char* kPath = "sdmc:/config/onyxshell/theme.ini";
-// ring — колір рамки вибору, −1 — різнокольорова (рядка немає)
-inline void write(unsigned rgb, int ring) {
-    if (FILE* f = fopen(kPath, "w")) {
-        fprintf(f, "accent=%06X\n", rgb & 0xFFFFFF);
-        if (ring >= 0) fprintf(f, "ring=%06X\n", unsigned(ring) & 0xFFFFFF);
-        fclose(f);
-    }
-}
-inline int readRing() {
-    int v = -1;
-    if (FILE* f = fopen(kPath, "r")) {
-        char line[64]; unsigned c;
-        while (fgets(line, sizeof line, f)) if (sscanf(line, "ring=%6x", &c) == 1) v = int(c);
-        fclose(f);
-    }
-    return v;
+constexpr unsigned WHEEL = 1u << 24;          // до кольору 0xRRGGBB: рамка фокуса — різнокольорове колесо (рядок wheel=1)
+inline void writeAccent(unsigned v) {
+    if (FILE* f = fopen(kPath, "w")) { fprintf(f, "accent=%06X\n%s", v & 0xFFFFFF, v & WHEEL ? "wheel=1\n" : ""); fclose(f); }
 }
 inline unsigned readAccent(unsigned fallback) {
-    unsigned v = fallback;
+    unsigned v = fallback, wheel = 0;
     if (FILE* f = fopen(kPath, "r")) {
         char line[64];
-        while (fgets(line, sizeof line, f)) if (line[0] == 'a' && line[6] == '=') v = unsigned(strtoul(line + 7, nullptr, 16));
+        while (fgets(line, sizeof line, f)) {
+            if (!strncmp(line, "accent=", 7)) v = unsigned(strtoul(line + 7, nullptr, 16)) & 0xFFFFFF;
+            else if (!strncmp(line, "wheel=1", 7)) wheel = WHEEL;
+        }
         fclose(f);
     }
-    return v;
+    return v | wheel;
 }
 }  // namespace theme

@@ -14,6 +14,7 @@ void App::bridgeInput(float dt) {
         }
     }
     if (bridge::pairedNow()) {
+        if (cfg.bridgeTrust) { cfg.bridgeTrust = false; bridge::trust(false); markDirty(); }   // дозвіл давали попередньому ПК, а не цьому
         if (zone == ZSet) buildSettings();
         notify(T("ПК підключено"));
     }

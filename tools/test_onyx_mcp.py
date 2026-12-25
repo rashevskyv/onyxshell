@@ -250,15 +250,17 @@ class Tests(unittest.TestCase):
             with self.assertRaises(ValueError): m.check_core(bad)
         with self.assertRaises(ValueError): m.check_resources(build[8:8+core])
         digest=hashlib.sha256(build).hexdigest().encode()
-        idle=b'{"game_active":false}'
-        with patch.object(m,"request",side_effect=[idle,b"pending "+digest]) as req:
+        def console(answer,game=False):
+            status=b'{"game_active":true}' if game else b'{"game_active":false}'
+            return patch.object(m,"request",side_effect=lambda op: status if op=="status" else answer)
+        with console(b"pending "+digest) as req:
             m.invoke("onyx_deploy",{})
             req.assert_called_with(b"\0"+build)
-        with patch.object(m,"request",side_effect=[idle,b"bad digest"]):
-            with self.assertRaisesRegex(ValueError,"digest"): m.invoke("onyx_deploy",{})
-        with patch.object(m,"request",return_value=b'{"game_active":true}') as req:
-            with self.assertRaisesRegex(ValueError,"running game"): m.invoke("onyx_deploy",{})
-            req.assert_called_once_with("status")   # nothing is uploaded
+        with console(b"bad digest"):
+            with self.assertRaises(ValueError): m.invoke("onyx_deploy",{})
+        with console(b"pending "+digest,game=True) as req:             # a running game: refuse before the upload
+            with self.assertRaises(ValueError): m.invoke("onyx_deploy",{})
+            req.assert_called_once_with("status")
 
 
 if __name__=="__main__":

@@ -9,6 +9,8 @@
 #include "style.hpp"
 #include "icons.hpp"
 #include "theme.hpp"
+#include "config.hpp"
+#include "update.hpp"
 using namespace style;
 #include <strings.h>
 #include <unordered_map>
@@ -16,7 +18,6 @@ using namespace style;
 #include "bg.hpp"
 #include "library_scroll.hpp"
 #include "nro_play.hpp"
-#include "config.hpp"
 #include "version.hpp"
 #include "sound.hpp"
 #include <unistd.h>
@@ -33,6 +34,8 @@ using namespace gfx;
 
 namespace ui {
 std::string spaceLabel(u64 size);
+std::string whenText(const std::string& stamp);              // РРРРММДДггххсс → «24 грудня, 01:13» (backups.cpp)
+inline bool sameUser(AccountUid a, AccountUid b) { return a.uid[0] == b.uid[0] && a.uid[1] == b.uid[1]; }
 
 // ---------- палітра й розміри (як у макеті) ----------
 // текст і значки — ті самі сірі, що в оверлеї (style.hpp)
@@ -42,6 +45,7 @@ inline const Color DANGER = rgb(0xf09a8f);
 inline const uint32_t ACCENTS[8] = { 0x6b9bff, 0x4fc7b0, 0xf0a95e, 0xf2827a, 0xece8e1, 0xece8e1, 0xe8504f, 0xf07ac0 };
 inline const char* ACCENT_NAMES[8] = { "Синій", "Бірюзовий", "Бурштин", "Корал", "Білий", "Від гри", "Червоний", "Рожевий" };
 constexpr int ACCENT_N = 8;
+static_assert(ACCENT_N == Config::ACCENT_MAX + 1);
 inline const int ACCENT_ORDER[ACCENT_N] = { 0, 1, 2, 3, 6, 7, 4, 5 };
 constexpr int ACCENT_GAME = 5;   // колір береться з обкладинки вибраної гри (як на Xbox)
 inline const uint32_t PLACEHOLDER[6] = { 0x7a3b34, 0x2f6f5b, 0xa55a36, 0x35658f, 0x8f6a2c, 0x94485a };
@@ -82,7 +86,7 @@ struct LibName { int width = -1; };   // ширина назви, вимірян
 struct Tile { sys::Game g; Image icon; bool tried = false; u32 seen = 0; Color tint{}; LibName ln; };
 // Значки пунктів і круглого значка вгорі вікна
 enum MIcon { MINone, MISleep, MIRestart, MIPower, MIPen, MIFace, MIPlus, MIPlay, MITrash, MIInfo, MIAlbum, MIKefir, MISwap, MIClose };
-struct Opt { std::string label, hint; bool danger = false; std::function<void()> fn; int icon = MINone; Image img{}; std::string glyph; };
+struct Opt { std::string label, hint; bool danger = false; std::function<void()> fn; int icon = MINone; Image img{}; std::string glyph; Color swatch{ 0, 0, 0, 0 }; };   // swatch — кружечок кольору зліва (a 0 — немає)
 // Спливне вікно (як у SteamOS / Xbox): вузьке, по центру; вгорі картка гри, круглий значок або аватар, під ним заголовок.
 // pair — дві кнопки поруч: opts[0] — «Ні» (B), opts[1] — головна (A, світла, у фокусі). Інакше — пункти списком.
 struct Modal {
@@ -100,13 +104,18 @@ struct Modal {
     int focus = -1;                                           // кнопка у фокусі на старті (-1 — головна)
     uint64_t promptId = 0;
     bool partConfirm = false, backToOptions = false, lookSheet = false;
+    std::vector<std::vector<std::string>> news;               // що нового в оновленні: пункти, вже перенесені по словах
     float fromX = 0, fromY = 0, fromW = 0;                    // вікно виростає з плитки (екранний квадрат), fromW 0 — з центру   // backToOptions: B — назад до опцій гри
 };
 enum Zone { ZTop, ZModal, ZLock, ZSet, ZLib, ZBg, ZMove, ZTest };   // ZMove — переміщення вкладки бібліотеки, ZTest — перевірка контролера (padtest.cpp)
 enum HitKind { HTopItem, HOpt, HShade, HBlock, HSetSec, HSetItem, HTopIcon, HLib, HLibTab, HBgCard, HBgInfo };
 
+// Вікно оновлення: ширина, рядок тексту, поля пункту, відступ тексту зліва
+constexpr float NEWS_W = 760, NEWS_LINE = 26, NEWS_GAP = 26, NEWS_X = 54;
+
 // Налаштування: розділи ліворуч, пункти праворуч.
-enum SetKind { SToggle, SChoice, SAction, SInfo, SVersion, SPair, SCommand };
+enum SetKind { SToggle, SChoice, SAction, SInfo, SVersion, SPair, SCommand, SStatus, SNews };   // SStatus, SNews — сторінка оновлення
+enum HeroIcon { HeroOk, HeroDown, HeroBusy, HeroFail };   // SetItem::glyph для SStatus
 struct SetItem {
     SetKind kind; std::string label, value;     // value — для вибору, дії й відомостей
     bool on = false, danger = false;
@@ -114,13 +123,15 @@ struct SetItem {
     std::string sub;                            // короткий підпис під пунктом — лише там, де без нього незрозуміло
     std::vector<std::string> opts; int cur = 0; // варіанти вибору: A відкриває їх списком
     int pct = -1;                               // ≥ 0 — вибір показано повзунком (відсотки)
-    bool swatch = false; Color swatchC{};       // кружечок кольору біля значення (колір акценту)
+    std::vector<Color> optC;                    // кольори варіантів: кружечок біля значення й у списку (колір акценту)
     std::function<void()> open;                 // A відкриває власний екран замість списку (вибір фону)
     int glyph = -1;                             // дія: значок праворуч замість стрілки (icons::Id)
     std::vector<std::string> subWrap;           // sub, перенесений по словах (рахується при першому малюванні)
+    uint64_t game = 0;                          // ліворуч — обкладинка цієї гри
+    std::string above;                          // заголовок над карткою, яку починає цей пункт
     bool cardEnd = false;                       // останній пункт своєї картки: далі — нова картка
 };
-struct SetSection { std::string name, note; std::vector<SetItem> items; int icon = -1; bool groupStart = false; };   // groupStart: над розділом — лінія, що відділяє групу
+struct SetSection { std::string name, note; std::vector<SetItem> items; int icon = -1; bool groupStart = false; std::string title; };   // title — заголовок праворуч, якщо інший, ніж name; groupStart: над розділом — лінія, що відділяє групу
 struct Rect { float x, y, w, h; };
 struct Hit { Rect r; HitKind kind; int idx, sub; };
 // Калібрування одного стіка (padtest.cpp): wait — чекає черги, on — калібрується, begun — система вже почала; show — на екрані (і вже готовий чи failed).
@@ -167,9 +178,42 @@ private:
     enum class SaveAction { None, List, Backup, Restore };
     SaveAction saveAction=SaveAction::None;
     saves::Profile saveProfile{};
-    std::vector<saves::Copy> saveCopies;
+    std::vector<saves::Found> saveCopies;
     void chooseSaves();
-    void saveJob(SaveAction action,std::string path={});
+    void saveJob(SaveAction action,saves::Profile p,std::string path={});
+    void confirmRestore(const saves::Profile& p,const saves::Found& copy,std::function<void()> back);
+
+    // --- резервні копії збережень (backups.cpp) ---
+    std::set<u64> savesDue;                                  // у ці ігри грали, а копії ще немає
+    std::thread copyWorker, scanWorker;                      // робить копії; збирає список копій для розділу
+    std::atomic<bool> copyStop{false}, copyDone{false}, copySpace{false}, scanStop{false}, scanDone{false};
+    std::atomic<int> copyAt{0}, copyTotal{0}, copyMade{0};
+    int copyShown=0, copyButton=0;                           // показане число; рядок кнопки на відкритій сторінці, -1 — немає
+    bool copyEvery=false, copiesValid=false;                 // copyEvery — на прохання, а не автокопія
+    float copyIdle=0;
+    std::string copyFailed;                                  // ці два пише лише потік, читають після join
+    std::vector<u64> copyPaid;
+    std::vector<saves::Found> copies, scanResult;
+    std::set<u64> savedGames, scanGames;                     // ігри, що мають збереження на консолі
+    u64 copyGame=0; int copyRow=0;                           // відкрита сторінка гри й пункт, з якого її відкрили
+    void startCopies(const std::set<u64>& ids,bool every);
+    void copyGames(const std::vector<std::pair<u64,std::string>>& games,const std::vector<std::pair<AccountUid,std::string>>& people,int days);   // у потоці
+    std::string copyProgress() const { return copyTotal ? std::to_string(copyAt)+" / "+std::to_string(copyTotal) : "…"; }
+    void stopCopies();
+    void finishCopies();
+    void markSaveDue(u64 id);
+    void copiesTick(float dt);
+    bool onCopiesPage() const;
+    void invalidateCopies();
+    void scanCopies();
+    void copiesItems(SetSection& s);
+    void gameCopiesItems(SetSection& s);
+    bool isRealGame(const Tile* t) const { return t && !t->g.name.empty() && !isKefirForwarder(t->g); }   // а не ярлик Kefir
+    void copyNowItem(SetSection& s,const char* label,std::set<u64> ids);
+    void openGameCopies(u64 id);
+    void closeGameCopies();
+    void openCopy(const saves::Found& f);
+    void confirmDropCopies(const std::string& title,const std::string& sub,std::vector<std::string> paths);
     void saveList();
     void cancelPart();
     void finishNro();
@@ -202,38 +246,61 @@ private:
     std::vector<std::pair<Rect, u64>> hintHits;
 
     // анімації
+    Spring dockPop{ 1.f, 0.f }, dockGrow[5] = { { 1 }, { 1 }, { 1 }, { 1 }, { 1 } }; int dockFocus = -1, dockMove = -1; float dockMoveT = 0;   // док: рамка, ріст значків, чий рух триває
     Spring ringPop{ 1.f, 0.f }; int ringFor = -1;      // «підскок» рамки при зміні вибраної гри (ряд і бібліотека)
     void askCloseGame();
     float drawStatus(float right, float cy, bool interactive, bool withClock);
-    // Рамка фокуса (плитки, кнопки, значки доку): x, y, w, h, rad — зовнішній край. Кольори — колесо style::Wheel, як в Ultrahand.
-    // NanoVG не має кутового градієнта, тож контур складено з коротких відрізків, кожен зі своїм лінійним градієнтом.
+    // Рамка фокуса (плитки, кнопки, значки доку): x, y, w, h, rad — зовнішній край
     void shimmerStroke(float alpha, float x, float y, float w, float h, float rad) {
-        const style::Wheel wheel(time, ringColor());
-        const float t = FOCUS_W / 2, cx = x + w / 2, cy = y + h / 2;
-        const float r = std::clamp(rad - t, 1.f, std::min(w, h) / 2 - t), hw = w / 2 - t - r, hh = h / 2 - t - r;   // осьова лінія рамки
-        auto col = [&](float px, float py) {
-            const auto c = wheel.at(style::Wheel::pos((px - cx) / (w / 2 - t), (py - cy) / (h / 2 - t)));
-            return nvgRGBA(Uint8(c.r), Uint8(c.g), Uint8(c.b), Uint8(255 * std::clamp(alpha, 0.f, 1.f)));
+        if (cfg.wheel) { wheelStroke(alpha, x, y, w, h, rad); return; }
+        // Перелив з кольору акценту (style::SHIMMER_*): два градієнти, що повільно обертаються, другий — на чверть оберту далі.
+        // Кут рахуємо в частках сторін: тоді в кожній точці колір ходить рівною хвилею за будь-якої форми. У пікселях на широких
+        // рядках він за кадр перескакував з краю в край. SPAN — край градієнта за кутом рамки, щоб колір ніде не завмирав.
+        constexpr float SPAN = 1.35f;
+        auto nc = [](Color c, float a) { return nvgRGBA(c.r, c.g, c.b, Uint8(255 * std::clamp(a, 0.f, 1.f))); };
+        const float cx = x + w / 2, cy = y + h / 2, t = FOCUS_W;
+        auto pass = [&](const SoftColor& c0, const SoftColor& c1, float a, float angle) {
+            const float gx = std::cos(angle) * 2 / w, gy = std::sin(angle) * 2 / h, k = SPAN / (gx * gx + gy * gy);
+            nvgBeginPath(vg); nvgRoundedRect(vg, x + t / 2, y + t / 2, w - t, h - t, std::max(0.f, rad - t / 2));
+            nvgStrokeWidth(vg, t);
+            nvgStrokePaint(vg, nvgLinearGradient(vg, cx - gx * k, cy - gy * k, cx + gx * k, cy + gy * k, nc(c0.color(), a), nc(c1.color(), a)));
+            nvgStroke(vg);
         };
+        const float an = time * .9f;
+        pass(ringCur[0], ringCur[1], alpha, an);
+        pass(ringCur[2], ringCur[3], alpha * style::SHIMMER_HA, an + NVG_PI / 2);
+    }
+    // Колесо кольорів. NanoVG не має градієнта вздовж контуру, тож рамку складено з відрізків із лінійним градієнтом:
+    // пряма сторона ділиться лише там, де на ній опора колеса (це точно), кут — на короткі дуги.
+    void wheelStroke(float alpha, float x, float y, float w, float h, float rad) {
+        const style::Wheel wheel(time);
+        const float t = FOCUS_W / 2, cx = x + w / 2, cy = y + h / 2, ew = w / 2 - t, eh = h / 2 - t;   // ew, eh — осьова лінія рамки
+        const float r = std::clamp(rad - t, 1.f, std::max(1.f, std::min(ew, eh))), hw = ew - r, hh = eh - r;
+        const Uint8 a8 = Uint8(255 * std::clamp(alpha, 0.f, 1.f));
+        auto col = [&](float px, float py) {
+            const auto c = wheel.at(style::Wheel::pos((px - cx) / ew, (py - cy) / eh));
+            return nvgRGBA(Uint8(c.r), Uint8(c.g), Uint8(c.b), a8);
+        };
+        nvgStrokeWidth(vg, FOCUS_W);
         auto stroke = [&](float ax, float ay, float bx, float by) {
-            nvgStrokeWidth(vg, FOCUS_W);
             nvgStrokePaint(vg, nvgLinearGradient(vg, ax, ay, bx, by, col(ax, ay), col(bx, by)));
             nvgStroke(vg);
         };
-        constexpr int ARC = 6;
-        for (int k = 0; k < 4; k++) {                          // чверть: пряма сторона за годинниковою стрілкою (верх, право, низ, ліво), тоді кут
+        const int arcs = std::clamp(int(std::ceil(r * NVG_PI / 2 / 8)), 3, 6);
+        for (int k = 0; k < 4; k++) {                          // чверть: сторона за годинниковою стрілкою (верх, право, низ, ліво), тоді кут
             const float nx = k == 1 ? 1.f : k == 3 ? -1.f : 0.f, ny = k == 0 ? -1.f : k == 2 ? 1.f : 0.f, dx = -ny, dy = nx;
-            const float half = k % 2 ? hh : hw, ox = cx + nx * (w / 2 - t), oy = cy + ny * (h / 2 - t);
-            const int n = half > .5f ? std::clamp(int(half / 12), 2, 10) : 0;
-            for (int i = 0; i < n; i++) {
-                const float a = half * (2.f * i / n - 1), b = half * (2.f * (i + 1) / n - 1);
+            const float half = k % 2 ? hh : hw, ox = cx + nx * ew, oy = cy + ny * eh;
+            auto side = [&](float a, float b) {
+                if (b - a < .5f) return;
                 nvgBeginPath(vg);                              // нахлист пів пікселя — щоб між відрізками не було щілин
                 nvgMoveTo(vg, ox + dx * (a - .5f), oy + dy * (a - .5f)); nvgLineTo(vg, ox + dx * (b + .5f), oy + dy * (b + .5f));
                 stroke(ox + dx * a, oy + dy * a, ox + dx * b, oy + dy * b);
-            }
+            };
+            const float cut = std::clamp((2 * wheel.stop() - 1) * (half + r), -half, half);
+            side(-half, cut); side(cut, half);
             const float qx = cx + (k < 2 ? hw : -hw), qy = cy + (k == 1 || k == 2 ? hh : -hh), a0 = NVG_PI / 2 * (k - 1), o = .5f / r;
-            for (int i = 0; i < ARC; i++) {
-                const float a = a0 + NVG_PI / 2 * i / ARC, b = a0 + NVG_PI / 2 * (i + 1) / ARC;
+            for (int i = 0; i < arcs; i++) {
+                const float a = a0 + NVG_PI / 2 * i / arcs, b = a0 + NVG_PI / 2 * (i + 1) / arcs;
                 nvgBeginPath(vg); nvgArc(vg, qx, qy, r, a - o, b + o, NVG_CW);
                 stroke(qx + r * std::cos(a), qy + r * std::sin(a), qx + r * std::cos(b), qy + r * std::sin(b));
             }
@@ -312,7 +379,7 @@ private:
     bool touching = false; float tx0 = 0, ty0 = 0, tx = 0, ty = 0;
     enum Drag { DNone, DLib, DLibBar, DSettings, DSettingsList, DSetNav, DBgStrip } drag = DNone;
     int sectionAt(float x, float y) const { for (auto& q : hits) if (q.kind == HSetSec && x >= q.r.x && x < q.r.x + q.r.w && y >= q.r.y && y < q.r.y + q.r.h) return q.idx; return -1; }
-    void openSection(int i) { if (i != si) { si = i; sj = 0; setScroll = 0; buildSettings(); snd::play(snd::Touch); } setInItems = false; setSlide = -1; navFollow = true; }
+    void openSection(int i) { if (i != si || updatePage || copyGame) { updatePage = false; copyGame = 0; si = i; sj = 0; setScroll = 0; buildSettings(); snd::play(snd::Touch); } setInItems = false; setSlide = -1; navFollow = true; }
     struct SwipeList {
         Rect area{};
         float limit = 0, start = 0;
@@ -324,31 +391,41 @@ private:
     bool dragMoved = false;
     float velX = 0, lastTx = 0, flingT = 0;   // швидкість пальця для «вжуху» і час плавного гальмування (стрічка фонів)
 
-    Color accCur = rgb(0xece8e1);                     // поточний акцент (плавно перетікає до цільового)
+    // Колір, що плавно перетікає до цільового. Дробовий: у цілих числах малі кроки губились, і колір ішов сходинками
+    struct SoftColor {
+        float r, g, b;
+        SoftColor(Color c) : r(c.r), g(c.g), b(c.b) {}
+        void step(Color to, float k) { r += (to.r - r) * k; g += (to.g - g) * k; b += (to.b - b) * k; }
+        Color color() const { return { Uint8(r + .5f), Uint8(g + .5f), Uint8(b + .5f), 255 }; }
+    };
+    SoftColor accSoft{ rgb(0xece8e1) };
+    Color accCur = accSoft.color();                   // поточний акцент
+    // Кольори переливу рамки (style::SHIMMER_*) від цільового акценту, кожен перетікає сам. Рахувати їх від проміжного не можна:
+    // між двома іграми він проходить майже через сірий, і відтінок рамки перескакував
+    SoftColor ringCur[4]{ accSoft, accSoft, accSoft, accSoft };
     Color accent() const { return accCur; }
     // кружечок увімкненого перемикача: на світлому акценті (білий, жовтий, сіра обкладинка) — темний, інакше його не видно
     Color knobOn() const { return .299f * accCur.r + .587f * accCur.g + .114f * accCur.b > 205 ? rgb(C_INK_DARK) : INK; }
-    void updateAccent(float dt) {
-        Color tgt = rgb(ACCENTS[std::clamp(cfg.accent, 0, ACCENT_N - 1)]);
-        if (cfg.accent == ACCENT_GAME) {
-            tgt = rgb(0xece8e1);
+    Color accentColor(int id) {
+        if (id == ACCENT_GAME)
             if (const int n = libraryCount(); n > 0) {         // колір обкладинки плитки, вибраної в бібліотеці (гра чи homebrew)
                 const CardRef c = cardAt(libTab, std::clamp(cursorAt(libTab), 0, n - 1));
                 const Image& im = c.hb ? nroIcon[c.index] : tiles[view[lv(c.index)]].icon;
-                if (im && im.tone) tgt = rgb(im.tone);
+                if (im && im.tone) return rgb(im.tone);
             }
-        }
-        accCur = mix(accCur, tgt, 1.f - std::exp(-dt * 7.f));
+        return rgb(ACCENTS[std::clamp(id, 0, ACCENT_N - 1)]);   // «Від гри» без обкладинки — білий
+    }
+    void updateAccent(float dt) {
+        const Color tgt = accentColor(cfg.accent);
+        accSoft.step(tgt, 1.f - std::exp(-dt * 7.f)); accCur = accSoft.color();
+        const float k = 1.f - std::exp(-dt * 4.f);
+        ringCur[0].step(hueShift(tgt, style::SHIMMER_A0), k); ringCur[1].step(hueShift(tgt, style::SHIMMER_A1), k);
+        ringCur[2].step(hueShift(tgt, style::SHIMMER_H0, style::SHIMMER_HV), k); ringCur[3].step(hueShift(tgt, style::SHIMMER_H1, style::SHIMMER_HV), k);
         // той самий колір — оверлею (рамка фокуса в панелі керування); пишемо лише коли ціль змінилась, не частіше ніж раз на 0,4 с
-        const s64 acc = (s64(tgt.r) << 16) | (s64(tgt.g) << 8) | tgt.b;
-        const s64 want = acc | (cfg.ring == 0 ? 0 : (cfg.ring == 1 ? acc : s64(ringColor())) + 1) << 32;
+        const unsigned want = (cfg.wheel ? theme::WHEEL : 0u) | (unsigned(tgt.r) << 16) | (unsigned(tgt.g) << 8) | tgt.b;
         if (want != accWritten && armTicksToNs(armGetSystemTick() - accWrittenAt) > 400000000ULL) { sys::saveAccent(want); accWritten = want; accWrittenAt = armGetSystemTick(); }
     }
-    // колір рамки вибору з налаштувань, −1 — різнокольорова
-    int ringColor() const {
-        return cfg.ring == 0 ? -1 : cfg.ring == 1 ? int(accCur.r) << 16 | int(accCur.g) << 8 | int(accCur.b) : int(ACCENTS[std::clamp(cfg.ring - 2, 0, ACCENT_N - 1)]);
-    }
-    s64 accWritten = -1; u64 accWrittenAt = 0;
+    unsigned accWritten = 0xFFFFFFFF; u64 accWrittenAt = 0;
     Color ground() const { return rgb(bgs.empty() ? 0x000000 : bgs[bgIndex].ground); }
     void drawBgDim() { if (bg::dimmable()) fillRect(0, 0, 1280, 720, withA(ground(), cfg.dim / 100.f)); }   // затемнення фону з налаштувань
 
@@ -363,8 +440,8 @@ private:
     std::string nameOf(u64 id) const { for (auto& t : tiles) if (t.g.id == id) return t.g.name; return T("гру"); }
     // Верхній рядок (зона ZTop): профіль, пігулка «Грає» (лише коли гра запущена), далі капсула: Альбом, Kefir Hub
     // (лише коли є hbmenu.nro), пошук, налаштування
-    // вгорі: аватар · «Грає» · вкладки; док унизу: Альбом · Kefir · пошук · налаштування · живлення (порядок — як на екрані)
-    enum : int { TopAvatar, TopPlaying, TopTabs, TopAlbum, TopKefir, TopSearch, TopSettings, TopPower };
+    // вгорі: аватар · «Грає» · «Є оновлення» · вкладки; док унизу: Альбом · Kefir · пошук · налаштування · живлення (порядок — як на екрані)
+    enum : int { TopAvatar, TopPlaying, TopUpdate, TopTabs, TopAlbum, TopKefir, TopSearch, TopSettings, TopPower };
     float dockX[TopPower + 1] = {};                    // центри кнопок доку (для переходу на найближчу)
     bool repeatPress = false;                             // натискання — повтор від утримання (у док з сітки так не переходимо)
     void toDock();
@@ -383,7 +460,7 @@ private:
     bool playingPill() const {
         return sys::game::active() && !(cfg.playingTile && libTab == TabAll && std::any_of(allCards.begin(), allCards.end(), [&](CardRef c) { return cardActive(c) && !isAppSlot(c); }));
     }
-    bool topShown(int item) const { return item == TopPlaying ? playingPill() : item == TopKefir ? hasHb : true; }
+    bool topShown(int item) const { return item == TopPlaying ? playingPill() : item == TopUpdate ? !updateReady.empty() : item == TopKefir ? hasHb : true; }
     void topMove(int dir) {                               // стіком між пунктами; приховані пропускаються
         const bool dock = topSel >= TopAlbum;              // дві групи: верхній рядок і док; ← → не перескакують між ними
         const int lo = dock ? TopAlbum : TopAvatar, hi = dock ? TopPower : TopTabs;
@@ -404,10 +481,12 @@ private:
     void onMessage(u32 msg);
     void lockPress(u64 key);
     void drawLock(float dt);
+    void fadeToBlack(float seconds);
     void closeToLoader();                            // попросити ядро відкрити .nro з LAUNCH_REQUEST і завмерти
     Zone lastZone = ZLib;
+    float newsTo = 0;                                     // куди доїжджає список новинок
     float modalScroll = 0; bool modalScrollSnap = true;      // прокрутка довгого списку у вікні
-    void openModal(Modal m) { if (zone != ZModal) { beforeModal = zone; snd::play(snd::DialogOpen); } modal = std::move(m); modalScroll = 0; modalScrollSnap = true; choiceSwipe = {}; mi = modal.focus >= 0 ? modal.focus : modal.pair && modal.opts.size() > 1 ? 1 : 0; zone = ZModal; }
+    void openModal(Modal m) { if (zone != ZModal) { beforeModal = zone; snd::play(snd::DialogOpen); } modal = std::move(m); modalScroll = newsTo = 0; modalScrollSnap = true; choiceSwipe = {}; mi = modal.focus >= 0 ? modal.focus : modal.pair && modal.opts.size() > 1 ? 1 : 0; zone = ZModal; }
     void mIcon(int k, float cx, float cy, Color c);
     Modal gameModal(const Tile* t, const std::string& title);
     void drawGameCard(float a);
@@ -448,12 +527,26 @@ private:
     uint64_t bridgePrompt = 0;
     bool bridgeTools(const std::string& op);
     std::string bridgeResult = "idle";
-    float updateCheckAt = 0;
+    std::string updateReady;                              // завантажена версія, що чекає в «острові»
     int updateState = -1;
     bool captureFrame = false;
     float frameWindow = 0, bridgeFps = 0;
     int frameCount = 0;
     float setA = 0, setScroll = 0;
+    // Смуга прокрутки списку, як в Android: тонка, без доріжки; з'являється, коли список гортається або щойно відкрився, і тане
+    struct ScrollHint {
+        static constexpr float W = 4, MIN = 40, HOLD = .9f, FADE = .35f;
+        float at = -1, limit = 0, left = 0;               // left — скільки ще видно, с
+        void draw(float x, float top, float view, float limitNow, float offset, float dt) {
+            left = std::max(0.f, left - dt);
+            if (std::fabs(offset - at) > .3f || limitNow != limit) left = HOLD + FADE;
+            at = offset; limit = limitNow;
+            if (limit <= 0 || left <= 0) return;
+            const float h = std::max(MIN, view * view / (view + limit));
+            gfx::fillRound(x, top + (view - h) * std::clamp(offset / limit, 0.f, 1.f), W, h, W / 2, withA(rgb(C_INK2), .55f * std::min(1.f, left / FADE)));
+        }
+    } navBar, setBar, newsBar;
+    void fadeEdges(Color bg, float x, float w, float top, float view, float limit, float offset);
     float navScroll = -1; bool navFollow = true;         // список розділів: -1 — одразу стати на вибраний; після свайпу за вибором не їде
     std::vector<float> setKnob;
     // сумісність з утилітами на SD
@@ -463,7 +556,7 @@ private:
     std::atomic<bool> soundsOk{ false };
     std::thread soundThread;
     // «Готове» ядро отримує не з першим кадром, а коли меню вже не смикатиметься: список ігор прийшов, обкладинки видимих
-    // плиток уже в текстурах, кадри йдуть рівно. Доти ядро тримає на екрані лише фон меню (заслінку оверлея), а тоді вона
+    // плиток уже в текстурах, кадри йдуть рівно. Доти ядро тримає на екрані чорну заслінку оверлея, а тоді вона
     // розчиняється над готовим меню. Довше 1,2 с не чекаємо.
     bool readyWait = false, framesOn = false; float shownAt = 0;
     void reportFrames(int minSlow);                       // рядок «frames:» у журнал і новий відлік
@@ -484,6 +577,7 @@ private:
         // Як стандартне меню й uMenu (uLaunch): меню живе весь сон. Нове меню після пробудження діставало контролер лише
         // через ~2,7 с (журнал: «pad connected»), тож перезапускати його через сон не можна. Звук на час сну закритий,
         // після пробудження відкривається наново (як у uMenu: інакше після сну audout заїкається), блокування — меню саме.
+        stopCopies();
         soundsReady();
         snd::suspend();
         pauseNet();
@@ -644,7 +738,6 @@ private:
     void wantNroCover(int i);
     void pumpCovers();
     void writeLockBg();                                   // кадр вибраного фону — туди ж
-    bool launching = false;                               // меню завмирає через запуск чи повернення в гру: park() лишає по собі чорний кадр
     bool resuming = false;                               // ідемо в гру (запуск чи повернення): чекаємо, поки оверлей накриє екран
     void resumeGame();
     void writeLockCard();                                 // обкладинка й назва гри — для екрана блокування в onyxoverlay
@@ -757,6 +850,14 @@ private:
     const std::string* ownBg(int tab) const;              // id свого фону вкладки чи nullptr — «як усюди»
     int tabBg(int tab) const;
     void setTabBg(int tab, const std::string& id);        // порожній id — як усюди
+    // Файл налаштувань (preset.hpp): експорт — у фоні, бо свої фони бувають на десятки мегабайтів
+    std::thread exportWorker;
+    std::atomic<int> exportState{ 0 };                    // 0 — нічого, 1 — пишеться, 2 — записано, −1 — не вдалося
+    unsigned exportStamp = 0;
+    void exportSettings();
+    void finishExport(bool wait);
+    uint64_t presetSeen[2] = {};                          // розмір і час файлу, який уже розглянули: без змін — не читаємо
+    bool pickPreset();                                    // на картці з'явився новий файл налаштувань — застосувати
     void refreshBgs();                                    // перечитати теку своїх фонів
     void bgSync();                                        // перед кадром: показати фон відкритої вкладки
     void drawBgFade(float dt);                            // попередній фон тане поверх нового
@@ -784,6 +885,17 @@ private:
     void freeBgThumbs();
     void reloadUsers();
     void confirmHomeSwitch(bool toOriginal);
+    void openUpdate();                                    // вікно оновлення: що нового, «Пізніше» / «Оновити»
+    // Сторінка оновлення в налаштуваннях: займає місце пунктів відкритого розділу
+    bool updatePage = false; int updateRow = 0;           // updateRow — пункт, з якого її відкрили
+    update::News updateNews;
+    int firstItem() const { return updatePage && sets[si].items.size() > 1 ? 1 : 0; }   // стан угорі сторінки не вибирається
+    void openUpdatePage();
+    void closeUpdatePage();
+    void buildUpdatePage(SetSection& s);
+    std::string updateValue() const;
+    void updateTick();
+    void drawUpdateStatus(const SetItem& it, float x, float cy);
     void installUpdate();
     void drawSettings(float dt);
 
@@ -796,18 +908,22 @@ private:
     void draw(float dt);
     void drawTop(float dt);
     void drawNotice(float dt);
-    void drawDock();                                      // пігулка значків по центру внизу
+    void drawDock(float dt);                              // пігулка значків по центру внизу
     void backing(float x, float y, float w, float h, float r, int alpha = 110);   // підкладка капсул (лівий «острів» — темніший)
     float tabsA = 0, tabsShowAt = -10;                    // вкладки видно, поки ними користуються (L/R, стік на них), далі ховаються
     float drawPlaying(float x, float cy, float labelA);   // «Грає» біля аватара: обкладинка запущеної гри; дотик — назад у гру
     float playingWidth();
+    void pillRing(float cx, float cy, float w, float h, float a = 1.f);   // рамка фокуса довкола пігулки «острова»
+    void drawUpdate(float x, float cy, float a);          // «Є оновлення» в «острові»
+    float updateWidth();
     // «Острів» — пігулка біля аватара (там, де «Грає»): на 3 с розгортається під повідомлення меню, поки йде завантаження
     // оновлення — під відсотки з кільцем. Вкладки праворуч на цей час стискаються.
     std::string islandMsg, islandShown;                   // islandShown — що видно, поки капсула згортається
     float islandT = 0, islandA = 0, islandW = 0;
     void island(const std::string& m, float secs = 3.f) { islandMsg = m; islandT = secs; }
     void drawHints();
-    void drawModal();
+    void drawModal(float dt);
+    void drawNews(float x, float top, float w, float h, float full, float a, float dt);
     void keyGlyph(const std::string& k, float& x, float y, bool measureOnly, float& width);
     void icon(int i, float cx, float cy, float size, Color c);
 };

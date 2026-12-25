@@ -1,4 +1,5 @@
 #include "gfx.hpp"
+#include "../../source/style.hpp"
 #include "../../source/lock_bg.hpp"
 #include "../../source/langs.hpp"
 #include <cmath>
@@ -198,11 +199,10 @@ static void bandToBlockLinear(u8* fbuf, u32 stride, int band, u32 bx0 = 0, u32 b
 
 // Що вже лежить у кожному з буферів шару: стовпці [a, b), де є вміст (поза ними — прозоро). Дає змогу переписувати лише
 // смугу панелі (520 з 1280 px) плюс те місце, де вона була в цьому буфері минулого разу.
-// A partial repaint can reuse a back buffer only after it received the same full frame.
-static u64 generation=1;
-static int dirtyTop=0, dirtyBottom=H;
-struct BufCols { u64 generation=0; const u8* p = nullptr; int a = 0, b = FW, ya = 0, yb = FH; int splashBg = -1; u32 splashLogoK = 0; const u8* splashLogo = nullptr; };
+// top, bottom — рядки, що змінилися, відколи цей буфер востаннє писали: частковий кадр дописує в кожен буфер усе пропущене.
+struct BufCols { int top = 0, bottom = H; const u8* p = nullptr; int a = 0, b = FW, ya = 0, yb = FH; int splashBg = -1; u32 splashLogoK = 0; const u8* splashLogo = nullptr; };
 static BufCols g_cols[3];
+static void touchRows(int first, int last) { for (auto& c : g_cols) { c.top = std::min(c.top, first); c.bottom = std::max(c.bottom, last); } }
 static BufCols& colsOf(const u8* p) {
     for (auto& c : g_cols) if (c.p == p) return c;
     for (auto& c : g_cols) if (!c.p) { c.p = p; c.a = 0; c.b = FW; c.ya = 0; c.yb = FH; return c; }   // новий буфер: вміст невідомий — увесь
@@ -221,8 +221,7 @@ template <class RowFn> static bool emitCols(int xa, int xb, int ya, int yb, int 
     const int ppb = 64 / bpp;                                     // пікселів у блоці
     ua = std::max(0, ua / ppb * ppb); ub = std::min(FW, (ub + ppb - 1) / ppb * ppb);
     const int b0 = std::max(0, va / 8), b1 = std::min(FH / 8, (vb + 7) / 8);
-    bool reuse=bc.generation==generation;
-    for (int band = reuse ? std::max(b0,dirtyTop/8) : b0; band < (reuse ? std::min(b1,(dirtyBottom+7)/8) : b1); band++) {
+    for (int band = std::max(b0, bc.top / 8), end = std::min(b1, (bc.bottom + 7) / 8); band < end; band++) {
         for (int r = 0; r < 8; r++) {
             const int y = band * 8 + r;
             u8* p = g_band + size_t(r) * stride;
@@ -231,7 +230,7 @@ template <class RowFn> static bool emitCols(int xa, int xb, int ya, int yb, int 
         bandToBlockLinear(out, stride, band, u32(ua / ppb), u32(ub / ppb));
     }
     framebufferEnd(&g_fb);
-    bc.generation=generation;
+    bc.top = H; bc.bottom = 0;
     bc.a = xa; bc.b = xb; bc.ya = ya; bc.yb = yb; bc.splashBg = -1;
     return true;
 }
@@ -240,15 +239,13 @@ template <class RowFn> static bool emitFrame(RowFn row) {
     u32 stride = 0;
     u8* out = (u8*)framebufferBegin(&g_fb, &stride);
     if (!out) return false;
-    auto& state=colsOf(out);
-    bool reuse=state.generation==generation;
-    state.generation=generation;
-    for (int band = reuse ? dirtyTop/8 : 0; band < (reuse ? (dirtyBottom+7)/8 : FH/8); band++) {
+    BufCols& bc = colsOf(out);
+    for (int band = bc.top / 8; band < (bc.bottom + 7) / 8; band++) {
         for (int r = 0; r < 8; r++) row(band * 8 + r, g_band + size_t(r) * stride);
         bandToBlockLinear(out, stride, band);
     }
     framebufferEnd(&g_fb);
-    BufCols& bc = colsOf(out); bc.a = 0; bc.b = FW; bc.ya = 0; bc.yb = FH; bc.splashBg = -1;   // увесь кадр переписано
+    bc.top = H; bc.bottom = 0; bc.a = 0; bc.b = FW; bc.ya = 0; bc.yb = FH; bc.splashBg = -1;
     return true;
 }
 
@@ -287,8 +284,7 @@ static u32 itemK(float a) { return a <= .001f ? 0 : u32(std::clamp(a, 0.f, 1.f) 
 
 void partsFrame(float bgAlpha, const u8* bg, const Part* parts, int n, int first, int last) {
     if (!g_ok) return;
-    if (first == 0 && last == H) ++generation;              // інакше буфер, який уже має цей екран, допишемо лише на [first, last)
-    dirtyTop = first; dirtyBottom = last;
+    touchRows(first, last);
     const u32 a8 = u32(std::clamp(bgAlpha, 0.f, 1.f) * 255.f + .5f);
     static u32 line[FW];
     emitFrame([&](int y, u8* p) {
@@ -318,7 +314,7 @@ void splashFrame(float bgAlpha,
                  const u8* logo, int lw, int lh, int lx, int ly, float logoItemAlpha,
                  const u8* movie, int mw, int mh, int mx, int my, float movieItemAlpha) {
     if (!g_ok) return;
-    ++generation; dirtyTop=0; dirtyBottom=H;
+    touchRows(0, H);
     const u32 kl = itemK(logoItemAlpha), km = itemK(movieItemAlpha);
     if (g_fullLayer) {
         const u32 a4 = u32(std::clamp(bgAlpha, 0.f, 1.f) * 15.f + .5f);
@@ -401,7 +397,11 @@ void exit() {
 // Скільки рядків зверху зайнято (індикатор гучності — лише смужка вгорі): решту не чистимо й не виводимо
 static int g_rows = H;
 void setActiveRows(int rows) { g_rows = std::clamp(rows, 1, int(H)); }
-void begin() { memset(g_px, 0, size_t(W) * g_rows * 4); }
+// Пікселі різнокольорової рамки поточного кадру: зсув у смузі, що під рамкою, місце на колесі й покриття
+struct WheelPx { u32 at, under; u16 pos; u8 cov; };
+static std::vector<WheelPx> g_wheel;
+static int g_wheelTop = 0, g_wheelBottom = 0;
+void begin() { g_wheel.clear(); memset(g_px, 0, size_t(W) * g_rows * 4); }
 
 // Лівий верхній прямокутник робочої смуги w×h → RGBA з прямою прозорістю (для полотна анімації заставки)
 void stripToRgba(u8* dst, int w, int h, int y0) {
@@ -432,9 +432,7 @@ void fade(float k) {
 
 void end(int first,int last) {
     if (!g_ok) return;
-    if (first==0 && last==H) ++generation;
-    dirtyTop=first;
-    dirtyBottom=last;
+    touchRows(first, last);
     if (g_fullLayer) {                                      // запасний шлях: кадр 1280×720, 16 біт, смуга — на своє місце
         emitFrame([&](int y, u8* p) {
             u16* row = (u16*)p;
@@ -473,7 +471,7 @@ void end(int first,int last) {
 }
 
 void clearShown() {
-    ++generation; dirtyTop=0; dirtyBottom=H;
+    touchRows(0, H);
     if (!g_ok) return;
     park();
     for (int i = 0; i < 2; i++) {
@@ -537,7 +535,8 @@ void round(float x, float y, float w, float h, float r, Col c, float sx) {
     }
 }
 
-void roundStroke(float x, float y, float w, float h, float r, float t, Col c) {
+// Кожен піксель обвідки товщиною t усередину від краю: put(x, y, покриття)
+template <class Put> static void strokePixels(float x, float y, float w, float h, float r, float t, Put put) {
     r = std::min(r, std::min(w, h) / 2);
     const int x0 = std::max(0, int(x) - 1), y0 = std::max(0, int(y) - 1);
     const int x1 = std::min(W, int(x + w) + 2), y1 = std::min(H, int(y + h) + 2);
@@ -547,29 +546,62 @@ void roundStroke(float x, float y, float w, float h, float r, float t, Col c) {
         for (int px = x0; px < x1; px++) {
             if (mid && px == la && rb > la) px = rb;
             const float d = roundDist(px + .5f, py + .5f, x, y, w, h, r);   // лінія всередину: між -t і 0
-            blend(px, py, c, clamp01(.5f - d) * clamp01(d + t + .5f));
+            const float cov = clamp01(.5f - d) * clamp01(d + t + .5f);
+            if (cov > 0) put(px, py, cov);
         }
     }
 }
 
-// Рамка фокуса з колесом кольорів, як на Switch 2. Те саме, що App::shimmerStroke в оболонці.
-void roundStrokeShimmer(float x, float y, float w, float h, float r, float t, const style::Wheel& wheel) {
-    r = std::min(r, std::min(w, h) / 2);
-    const float cx = x + w / 2, cy = y + h / 2;
-    const int x0 = std::max(0, int(x) - 1), y0 = std::max(0, int(y) - 1);
-    const int x1 = std::min(W, int(x + w) + 2), y1 = std::min(H, int(y + h) + 2);
-    for (int py = y0; py < y1; py++) {
-        const bool mid = py > y + std::max(r, t) + 1 && py < y + h - std::max(r, t) - 2;   // середні рядки: лише смужки біля країв
-        const int la = int(x + t) + 2, rb = int(x + w - t) - 2;
-        for (int px = x0; px < x1; px++) {
-            if (mid && px == la && rb > la) px = rb;
-            const float d = roundDist(px + .5f, py + .5f, x, y, w, h, r);
-            const float cov = clamp01(.5f - d) * clamp01(d + t + .5f);
-            if (cov <= 0) continue;
-            const auto c = wheel.at(style::Wheel::pos((px + .5f - cx) / (w / 2), (py + .5f - cy) / (h / 2)));
-            blend(px, py, Col{ c.r / 255, c.g / 255, c.b / 255, 1 }, cov);
-        }
+void roundStroke(float x, float y, float w, float h, float r, float t, Col c) {
+    strokePixels(x, y, w, h, r, t, [&](int px, int py, float cov) { blend(px, py, c, cov); });
+}
+
+// Основний градієнт уздовж (dx, dy), поверх — відблиск упоперек. Те саме, що App::shimmerStroke в меню, але кут сталий:
+// панель над грою не перемальовується без потреби
+void roundStrokeShimmer(float x, float y, float w, float h, float r, float t, u32 accent) {
+    using namespace style;
+    const Col c0 = rgb(hueShift(accent, SHIMMER_A0)), c1 = rgb(hueShift(accent, SHIMMER_A1));
+    const Col h0 = rgb(hueShift(accent, SHIMMER_H0, SHIMMER_HV)), h1 = rgb(hueShift(accent, SHIMMER_H1, SHIMMER_HV));
+    const float cx = x + w / 2, cy = y + h / 2, dx = w * .5f, dy = h * .35f, l2 = std::max(1.f, dx * dx + dy * dy);
+    const float px2 = -dy * w / h, py2 = dx * h / w, m2 = std::max(1.f, px2 * px2 + py2 * py2);
+    strokePixels(x, y, w, h, r, t, [&](int px, int py, float cov) {
+        const float ux = px + .5f - cx, uy = py + .5f - cy;
+        blend(px, py, mixc(c0, c1, clamp01(.5f + (ux * dx + uy * dy) / l2 * .5f)), cov);
+        blend(px, py, alpha(mixc(h0, h1, clamp01(.5f + (ux * px2 + uy * py2) / m2 * .5f)), SHIMMER_HA), cov);
+    });
+}
+
+static void paintWheel(double seconds) {
+    const style::Wheel wheel(seconds);
+    constexpr int N = 512;
+    static u32 lut[N];
+    for (int i = 0; i < N; i++) { const auto c = wheel.at((i + .5f) / N); lut[i] = u32(c.r + .5f) | u32(c.g + .5f) << 8 | u32(c.b + .5f) << 16 | 255u << 24; }
+    u32* px = (u32*)g_px;
+    for (const auto& q : g_wheel) {
+        const u32 c = lut[q.pos], k = q.cov, ik = 255 - k;
+        u32 v = 0;
+        for (int sh = 0; sh < 32; sh += 8) v |= (((c >> sh & 255) * k + (q.under >> sh & 255) * ik + 127) / 255) << sh;
+        px[q.at] = v;
     }
+}
+
+void roundStrokeWheel(float x, float y, float w, float h, float r, float t, double seconds) {
+    g_wheel.clear();
+    g_wheelTop = H; g_wheelBottom = 0;
+    strokePixels(x, y, w, h, r, t, [&](int px, int py, float cov) {
+        const float s = style::Wheel::pos((px + .5f - x - w / 2) / (w / 2), (py + .5f - y - h / 2) / (h / 2));
+        const u32 at = u32(py) * W + px;
+        g_wheel.push_back({ at, ((const u32*)g_px)[at], u16(int(s * 512) & 511), u8(cov * 255 + .5f) });
+        g_wheelTop = std::min(g_wheelTop, py); g_wheelBottom = std::max(g_wheelBottom, py + 1);
+    });
+    paintWheel(seconds);
+}
+
+bool turnWheel(double seconds) {
+    if (g_wheel.empty()) return false;
+    paintWheel(seconds);
+    end(g_wheelTop, g_wheelBottom);
+    return true;
 }
 
 // Суцільний многокутник (і увігнутий): по 4 підрядки на піксель, правило парності, згладжені краї по горизонталі.

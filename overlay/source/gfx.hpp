@@ -36,7 +36,11 @@ void clearShown();      // показати порожній (прозорий) 
 void rect(float x, float y, float w, float h, Col c);
 void round(float x, float y, float w, float h, float r, Col c, float sx = 1.f);   // sx — стиск по горизонталі (шар на весь екран)
 void roundStroke(float x, float y, float w, float h, float r, float t, Col c);
-void roundStrokeShimmer(float x, float y, float w, float h, float r, float t, const style::Wheel& wheel);
+void roundStrokeShimmer(float x, float y, float w, float h, float r, float t, u32 accent);   // рамка фокуса з кольору акценту (style::SHIMMER_*)
+// Різнокольорова рамка (style::Wheel). Малювати останньою перед end(): turnWheel потім перефарбовує лише її пікселі й
+// виводить лише її рядки, без перемальовування панелі. false — у кадрі такої рамки немає.
+void roundStrokeWheel(float x, float y, float w, float h, float r, float t, double seconds);
+bool turnWheel(double seconds);
 void circle(float cx, float cy, float r, Col c);
 void stripToRgba(u8* dst, int w, int h, int y0 = 0);                            // лівий верхній прямокутник смуги → RGBA (пряма прозорість)
 void setActiveRows(int rows);                                       // скільки рядків зверху малюємо (решта — прозора й не виводиться)

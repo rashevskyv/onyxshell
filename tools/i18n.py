@@ -111,7 +111,7 @@ def check(width):
                 v = tr.get(k, "")
                 errs = []
                 if not v: errs.append("немає перекладу")
-                elif k.startswith("{w}"):
+                elif "{d}" in k:                              # порядок у даті в кожної мови свій
                     if sorted(spec(v)) != sorted(spec(k)): errs.append("шаблон дати")
                 elif spec(v) != spec(k): errs.append("інший printf-шаблон")
                 if v and (v[0] == " ") != (en[0] == " "): errs.append("пробіл на початку")

@@ -70,16 +70,10 @@ void __appExit(void) {
 }
 }
 
-static const char* kLog = "sdmc:/config/onyxshell/shell.log";
 static const char* kGuard = "sdmc:/config/onyxshell/boot_guard";
 
 static void log(const char* fmt, ...) {
-    FILE* f = fopen(kLog, "a");
-    if (!f) return;
-    fprintf(f, "[%8lu] core: ", (unsigned long)(armTicksToNs(armGetSystemTick()) / 1000000ULL));
-    va_list ap; va_start(ap, fmt); vfprintf(f, fmt, ap); va_end(ap);
-    fputc('\n', f);
-    fclose(f);
+    va_list ap; va_start(ap, fmt); logLine("core: ", fmt, ap); va_end(ap);
 }
 
 // Сторож (діагностика): якщо головний цикл стоїть понад 2 с, окремий потік пише, на якому кроці. Мовчить і він — зависла вся система.
@@ -456,7 +450,7 @@ static bool g_gameComing = false;                          // гру попро�
 static bool g_lockNext = false;                            // наступне меню відкрити заблокованим
 
 // Поки меню стартує (~1 с) чи закривається (~0,7 с), на екрані нема нічого — чорне блимання. Тому перехід закриває onyxoverlay:
-// плавно накриває екран фоном меню, відповідає COVERED, і лише тоді гра чи меню йде з екрана; зникає, коли наступне вже видно.
+// плавно накриває екран чорним, відповідає COVERED, і лише тоді гра чи меню йде з екрана; зникає, коли наступне вже видно.
 enum CoverNext { CoverNothing, CoverMenu };
 static CoverNext g_coverNext = CoverNothing;
 static double g_coverBy = -1;
@@ -521,8 +515,6 @@ static void gameToFront() {
 
 static void startCreated() {
     g_created = false;
-    // Перехідний шар — останній кадр меню: система показує його, доки програма не намалює свій перший. Скинути — буде чорне.
-    { Result ri = appletInvalidateTransitionLayer(); log("transition layer before start: 0x%X", ri); }
     appletUnlockForeground();
     Result rc = appletApplicationStart(&g_app);
     log("start: 0x%X", rc);

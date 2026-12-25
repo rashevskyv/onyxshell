@@ -178,22 +178,27 @@ void App::chooseSaves() {
     auto pick=[this](int i) {
         if (i<0 || i>=int(users.size()) || tiles[view[lv(li)]].g.id!=panel.id) { closeModal(); return; }
         saveProfile={panel.id,users[i].uid,tiles[view[lv(li)]].g.name,users[i].name};
-        saveJob(SaveAction::List);
+        saveJob(SaveAction::List,saveProfile);
     };
     if (users.size()==1) pick(0);
     else { openPeople(pick,false); modal.title=T("Вибери профіль"); }
 }
 
-void App::saveJob(SaveAction action,std::string path) {
-    if (busy(saveProfile.id) || contentWorker.joinable()) { notify(T("Спочатку закрий гру")); return; }
+void App::saveJob(SaveAction action,saves::Profile p,std::string path) {
+    if (busy(p.id) || contentWorker.joinable()) { notify(T("Спочатку закрий гру")); return; }
+    stopCopies();
     saveAction=action;
     Modal wait;
     wait.title=T("Обробка збереження…");
-    wait.sub=saveProfile.user;
+    wait.sub=p.user;
     openModal(std::move(wait));
-    contentWorker=std::thread([this,action,path] {
-        if (action==SaveAction::List) saveCopies=saves::list(saveProfile);
-        else contentResult=saves::run(saveProfile,path) ? Status::Done : Status::Failed;
+    contentWorker=std::thread([this,action,p=std::move(p),path=std::move(path)] {
+        if (action==SaveAction::List) saveCopies=saves::list(p);
+        else {
+            const bool restoring=action==SaveAction::Restore, ok=restoring ? saves::restore(p,path) : saves::backupGame(p);
+            sys::log("save %s %016lX%s: %s",restoring ? "restore" : "copy",p.id,p.shared() ? " shared" : "",ok ? "ok" : "FAILED");
+            contentResult=ok ? Status::Done : Status::Failed;
+        }
         contentReady=true;
     });
 }
@@ -202,19 +207,24 @@ void App::saveList() {
     Modal m;
     m.title=T("Збереження");
     m.sub=saveProfile.game+" · "+saveProfile.user;
-    m.opts.push_back({T("Створити резервну копію"),"",false,[this]{saveJob(SaveAction::Backup);}});
+    m.opts.push_back({T("Створити резервну копію"),"",false,[this]{saveJob(SaveAction::Backup,saveProfile);}});
     for (auto& copy:saveCopies) {
-        m.opts.push_back({copy.date,T("Відновити"),false,[this,copy] {
-            Modal ask;
-            ask.title=T("Замінити збереження резервною копією?");
-            ask.sub=saveProfile.game+" · "+saveProfile.user+" · "+copy.date+" · "+T("Поточний прогрес спершу буде збережено окремо.");
-            ask.pair=true; ask.focus=0;
-            ask.opts={{T("Скасувати"),"",false,[this]{saveList();}},
-                {T("Відновити"),"",true,[this,copy]{saveJob(SaveAction::Restore,copy.path);}}};
-            openModal(std::move(ask));
-        }});
+        auto p=saveProfile;
+        if (copy.shared()) { p.uid={}; p.user=T("Спільне збереження"); }
+        m.opts.push_back({whenText(copy.date)+(copy.shared() ? std::string(" · ")+T("спільна") : ""),T("Відновити"),false,
+            [this,p,copy] { confirmRestore(p,copy,[this]{saveList();}); }});
     }
     openModal(std::move(m));
+}
+
+void App::confirmRestore(const saves::Profile& p,const saves::Found& copy,std::function<void()> back) {
+    Modal ask;
+    ask.title=T("Замінити збереження резервною копією?");
+    ask.sub=p.game+" · "+p.user+" · "+whenText(copy.date)+" · "+T("Поточний прогрес спершу буде збережено окремо.");
+    ask.pair=true; ask.focus=0;
+    ask.opts={{T("Скасувати"),"",false,std::move(back)},
+        {T("Відновити"),"",true,[this,p,path=copy.path]{saveJob(SaveAction::Restore,p,path);}}};
+    openModal(std::move(ask));
 }
 
 void App::finishContent() {
@@ -225,6 +235,8 @@ void App::finishContent() {
         saveAction=SaveAction::None;
         if (action==SaveAction::List && zone==ZModal) { saveList(); return; }
         if (zone==ZModal) closeModal();
+        if (action!=SaveAction::List) invalidateCopies();
+        if (zone==ZSet) buildSettings();
         if (action!=SaveAction::List)
             notify(contentResult!=Status::Done ? T("Помилка збереження") :
                 action==SaveAction::Restore ? T("Збереження відновлено") : T("Резервну копію створено"));

@@ -11,7 +11,7 @@ inline void* framebufferBegin(Framebuffer* fb, u32* stride) {
     static u8 aux[1280 * 720 * 4];
     if (fb && fb->w != 1280) { *stride = fb->w * 4; return aux; }
     *stride = getenv("ONYX_FALLBACK") ? 1280 * 2 : 1280 * 4;
-    return host::fb;
+    return host::fb = host::fb == host::fbs[0] ? host::fbs[1] : host::fbs[0];
 }
 
 #define main overlay_main
@@ -96,6 +96,9 @@ int main(int argc, char** argv) {
         const double spl = ms([] { gfx::splashFrame(1.f, nullptr, 0, 0, 0, 0, 0, movie, 270, 80, 982, 626, 1.f); });
         printf("bench: osd %.3f ms, splash frame %.3f ms\n", osdMs, spl);
         gfx::setLayerX(LX);
+        WHEEL = true; draw(.016f);
+        printf("bench: wheel, full draw %.3f ms, turn only %.3f ms\n", ms([] { draw(.016f); }), ms([] { gfx::turnWheel(1.5); }));
+        WHEEL = false;
     }
     press(HidNpadButton_AnyRight); settle([](float dt) { draw(dt); }); dump("2_focus_tile");
     press(HidNpadButton_AnyLeft);
@@ -183,6 +186,28 @@ int main(int argc, char** argv) {
     if (touch.scroll(10) || !touch.scroll(4*BT_STEP) || bt.first!=3) return 6;
     if (!touch.scroll(-BT_STEP) || bt.first!=0) return 7;
     btClose();
+    // Різнокольорова рамка: turnWheel перефарбовує лише її. Після кожного часткового кадру на екрані має бути те саме,
+    // що дає повне виведення смуги (інакше в одному з двох буферів лишилось старе).
+    gfx::setLayerX(LX); WHEEL = true; open(); ui.row = 1; settle([](float dt) { draw(dt); }); dump("23_wheel");
+    if (!getenv("ONYX_FALLBACK")) {
+        const auto snap = [] { const u8* p = unswizzle(4); return std::vector<u8>(p, p + 1280 * 720 * 4); };
+        const auto whole = [&] { const auto part = snap(); gfx::end(); gfx::end(); return part == snap(); };
+        gfx::turnWheel(4.2); const auto first = snap();
+        gfx::turnWheel(1.0); if (snap() == first) return 8;              // рамка справді обернулась
+        gfx::turnWheel(4.2); if (snap() != first) return 9;              // і повернулась без сліду від попередніх кольорів
+        musicTab(true); player.row = 1; player.col = 1; music::fake.playing = true;
+        settle([](float dt) { drawMusic(dt, music::view(), false); });
+        for (int i = 0; i < 12; i++) {                                   // хвиля й рамка — різні рядки, упереміш
+            host::extraNs += 50'000'000ULL;
+            if (i % 3 != 1) drawMusic(.05f, music::view(), true);
+            if (i % 3 != 2) gfx::turnWheel(i * .4);
+            if (i > 6 && !whole()) return 10;
+        }
+        for (int i = 0; i < 5; i++) { host::extraNs += 50'000'000ULL; drawMusic(.05f, music::view(), true); gfx::turnWheel(i * .4); }
+        if (!whole()) return 11;
+        dump("24_wheel_music");
+    }
+    WHEEL = false;
     printf("ok\n");
     return 0;
 }

@@ -9,7 +9,7 @@
 namespace icons {
 
 enum Id { Album, Search, Controller, Settings, Homebrew, Power, Wifi, Bluetooth, Plane, Speaker, Sun, Moon, Restart, Kefir,
-          Joycons, Person, Amiibo, HomeScreen, LibGames, LibHomebrew, LibLayout, Clock, Screen, Storage, History, Card, Developer, ChevronRight, ChevronDown, Battery, Star, COUNT };
+          Joycons, Person, Amiibo, HomeScreen, LibGames, LibHomebrew, LibLayout, Clock, Screen, Storage, History, Card, Developer, Backup, ChevronRight, ChevronDown, Battery, Star, COUNT };
 
 constexpr float W = 2.4f;                 // товщина лінії в сітці 24×24
 
@@ -96,6 +96,12 @@ inline float battery(Pen& frame, Pen& level, Pen* bolt, Pen* boltEdge, float x, 
         bolt->fill(w2, 6);
     }
     return 54 * k;
+}
+
+// Bluetooth-навушники в рядку статусу: дуга й дві чашки
+inline void headset(Pen& pen, float cx, float cy) {
+    pen.arc(cx, cy + 2, 7.5f, 3.1415927f, 6.2831853f, 2.2f);
+    for (const float x : { cx - 7.5f, cx + 7.5f }) { const float cup[] = { x, cy + 3.5f, x, cy + 7.5f }; pen.poly(cup, 2, 5, false); }
 }
 
 // Wi-Fi — за стоковим значком (SVG 45×32): три суцільні частини. part: 0 — нижній сектор, 1 — середня дуга, 2 — зовнішня.
@@ -205,6 +211,8 @@ inline void draw(Pen& pen, Id id, float cx, float cy, float size) {
         t.poly({3,4,21,4,21,17,3,17,3,4}); t.poly({8,21,16,21}); break;
     case Storage:
         t.poly({3,14,6,5,18,5,21,14,21,19,3,19,3,14,21,14}); break;
+    case Backup:                           // коробка архіву: кришка, скринька, ручка
+        t.poly({3,4.5f,21,4.5f,21,9.5f,3,9.5f,3,4.5f}); t.poly({5,9.5f,5,20,19,20,19,9.5f}); t.poly({10,14,14,14}); break;
     case History:
         t.arc(12,12,9,-135,164); t.poly({3,3,3,9,9,9}); t.poly({12,7,12,12,16,15}); break;
     case ChevronDown:

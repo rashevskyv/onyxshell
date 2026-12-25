@@ -13,7 +13,7 @@ for f in ("switch.h", "sim.cpp", "scen.inc"):
 
 # Ядро як є, без того, чого на ПК немає: служб, SD-карти, onyxloader
 s=io.open(ROOT+'/core/source/core_main.cpp',encoding='utf-8').read().replace('\r\n','\n')
-i=s.index('extern "C" {'); j=s.index('static const char* kLog'); s=s[:i]+s[j:]
+i=s.index('extern "C" {'); j=s.index('static const char* kGuard'); s=s[:i]+s[j:]
 def stub(sig,body):
     global s
     i=s.index(sig); k=s.index('{',s.index(')',i)); d=0; e=k

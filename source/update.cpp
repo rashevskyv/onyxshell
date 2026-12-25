@@ -1,5 +1,6 @@
 #include "update.hpp"
 #include "net.hpp"
+#include "notes.hpp"
 #include "sys.hpp"
 #include "version.hpp"
 #include <switch.h>
@@ -28,6 +29,7 @@ namespace {
 constexpr auto stateFile = "sdmc:/config/onyxshell/update.txt";   // "<час останньої перевірки> <остання версія>"
 constexpr auto dir = "sdmc:/config/onyxshell/update";
 constexpr auto readyFile = "sdmc:/config/onyxshell/update/version.txt";   // є лише тоді, коли всі файли вже завантажені й звірені
+constexpr auto newsFile = "sdmc:/config/onyxshell/news.txt";      // новинки останнього релізу: "=<версія>", далі "<мова> <рядок>"; лишаються й після встановлення
 constexpr auto apiHost = "api.github.com";
 // Спершу релізи нашого форку; якщо в ньому релізів ще нема (404) — релізи автора.
 constexpr const char* apiPaths[] = { "/repos/rashevskyv/onyxshell/releases/latest", "/repos/dmhol/onyxshell/releases/latest" };
@@ -53,6 +55,7 @@ std::string ready;                  // версія, файли якої вже 
 Thread worker;
 bool live = false;                  // потік створено (треба дочекатись і закрити)
 std::atomic<bool> quit{ false };
+std::atomic<bool> hurry{ false };   // попросили перевірити зараз, а автоматична перевірка ще чекає на інтернет
 std::atomic<int> state{ Idle };
 std::atomic<long long> got{ 0 }, total{ 0 };
 
@@ -71,6 +74,14 @@ u64 triedAt = 0;                    // тік останньої спроби
 void save(long when, const std::string& tag) {
     checkedAt = when;
     if (FILE* f = fopen(stateFile, "w")) { fprintf(f, "%ld %s\n", when, tag.c_str()); fclose(f); }
+}
+
+void saveNews(const std::string& body, const std::string& tag) {
+    FILE* f = fopen(newsFile, "w");
+    if (!f) return;                                       // без новинок усе працює — просто без списку
+    fprintf(f, "=%s\n", tag.c_str());
+    for (const auto& n : notes::parse(notes::body(body))) fprintf(f, "%s %s\n", n.lang.c_str(), n.text.c_str());
+    fclose(f);
 }
 
 void clearDir() {
@@ -277,8 +288,9 @@ bool fetchRelease(const std::string& body, const std::string& tag) {
 
 void run(void* arg) {
     const bool manual = arg != nullptr;
+    sys::onCore(1);                                      // завантаження й SHA-256 — не на ядрі меню
     // після старту інтернет може з'явитися не одразу: чекаємо до 10 хвилин; ручна перевірка — не чекає
-    for (int i = 0; i < 600 && !manual && !quit && !sys::net().connected; i++) svcSleepThread(1'000'000'000ULL);
+    for (int i = 0; i < 600 && !manual && !hurry && !quit && !sys::net().connected; i++) svcSleepThread(1'000'000'000ULL);
     State result = Failed;
     if (!quit && sys::net().connected && net::up()) {
         if (R_SUCCEEDED(sslInitialize(3))) {
@@ -296,6 +308,7 @@ void run(void* arg) {
                 if (!tag.empty() && tag[0] == 'v') tag.erase(0, 1);
                 save(long(time(nullptr)), tag.empty() ? "-" : tag);
                 mutexLock(&mx); latest = tag; mutexUnlock(&mx);
+                if (!tag.empty()) saveNews(body, tag);
                 if (tag.empty() || compare(tag, NXS_VERSION) <= 0) result = Latest;
                 else result = fetchRelease(body, tag) ? Ready : quit ? Idle : DownloadFailed;
             }
@@ -312,7 +325,7 @@ bool runManual = false;                                   // поточна пе
 void spawn(bool manual) {
     if (state == Checking || state == Downloading || state == Ready) return;
     if (live) { threadWaitForExit(&worker); threadClose(&worker); live = false; }
-    quit = false;
+    quit = hurry = false;
     runManual = manual;
     triedAt = armGetSystemTick();
     state = Checking;
@@ -360,16 +373,18 @@ void start() {
     long when = 0; char tag[40] = {};
     if (FILE* f = fopen(stateFile, "r")) { if (fscanf(f, "%ld %39s", &when, tag) < 1) when = 0; fclose(f); }
     if (tag[0] && strcmp(tag, "-") != 0) latest = tag;
+    checkedAt = when;
     char have[40] = {};
     if (FILE* f = fopen(readyFile, "r")) { if (fscanf(f, "%39s", have) != 1) have[0] = 0; fclose(f); }
     if (have[0] && compare(have, NXS_VERSION) > 0) { ready = have; state = Ready; return; }   // уже завантажено — чекає на «Встановити»
     struct stat st;
     if (stat(dir, &st) == 0) clearDir();                   // стара чи недокачана версія
-    checkedAt = when;
     daily();
 }
 
-void checkNow() { spawn(true); }
+void checkNow() { hurry = true; spawn(true); }
+
+long checked() { return checkedAt; }
 
 State status() { return State(state.load()); }
 
@@ -408,6 +423,25 @@ std::string readyVersion() {
     const std::string v = state == Ready ? ready : "";
     mutexUnlock(&mx);
     return v;
+}
+
+News news(const char* lang) {
+    News out;
+    FILE* f = fopen(newsFile, "r");
+    if (!f) return out;
+    std::vector<std::string> own, en;
+    const std::string mine = std::string(lang) + " ";
+    char buf[1024];
+    while (fgets(buf, sizeof buf, f)) {
+        std::string l = buf;
+        while (!l.empty() && l.back() == '\n') l.pop_back();
+        if (l[0] == '=') out.version = l.substr(1);
+        else if (l.rfind(mine, 0) == 0) own.push_back(l.substr(mine.size()));
+        else if (l.rfind("en ", 0) == 0) en.push_back(l.substr(3));
+    }
+    fclose(f);
+    out.lines = own.empty() ? std::move(en) : std::move(own);
+    return out;
 }
 
 bool install() {

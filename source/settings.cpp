@@ -1,6 +1,8 @@
 // Налаштування: розділи, пункти, зміни, малювання.
 #include "app.hpp"
+#include "overclock.hpp"
 #include "bridge.hpp"
+#include "nvg_pen.hpp"
 #include "update.hpp"
 
 namespace ui {
@@ -37,17 +39,127 @@ void App::confirmHomeSwitch(bool toOriginal) {
     openModal(std::move(m));
 }
 
-// Встановити завантажене оновлення й перезавантажитись. Гру, якщо запущена, система закриє — спершу питаємо.
-void App::installUpdate() {
-    auto go = [this] {
-        if (!update::install()) { if (zone == ZModal) closeModal(); snd::play(snd::Error); notify(T("Не вдалося встановити оновлення")); buildSettings(); return; }
-        powerDown(false);
-    };
-    if (!sys::game::active()) { go(); return; }
-    Modal m{ T("Встановити оновлення?"), T("Консоль перезавантажиться. Запущену гру буде закрито."), {} };
-    m.badge = MIRestart; m.pair = true;
-    m.opts = { { T("Ні"), "", false, [this] { closeModal(); } }, { T("Перезавантажити"), "", false, go } };
+static const char* newsLang() { return i18n::get() == 0 ? "uk" : "en"; }
+
+// Оновлення вже завантажене: що в ньому нового. Само не вискакує — відкривають з «острова» чи з налаштувань
+void App::openUpdate() {
+    if (updateReady.empty()) return;
+    Modal m{ "Onyx Shell " + updateReady, sys::game::active() ? T("Консоль перезавантажиться. Запущену гру буде закрито.") : T("Консоль перезавантажиться"), {} };
+    m.pair = true;
+    if (const auto news = update::news(newsLang()); news.version == updateReady)
+        for (const auto& n : news.lines) m.news.push_back(wrap(n, 20, Medium, int(NEWS_W - NEWS_X - 32)));
+    m.opts = { { T("Пізніше"), "", false, [this] { closeModal(); } }, { T("Оновити"), "", false, [this] { installUpdate(); } } };
     openModal(std::move(m));
+}
+
+void App::installUpdate() {
+    if (!update::install()) { if (zone == ZModal) closeModal(); snd::play(snd::Error); notify(T("Не вдалося встановити оновлення")); if (zone == ZSet) buildSettings(); return; }
+    powerDown(false);
+}
+
+// Сторінка оновлення (Оболонка → Перевірити оновлення), як в Android: стан, одна кнопка, що нового. Перевіряє одразу.
+void App::openUpdatePage() {
+    updatePage = true; updateRow = sj;
+    if (updateReady.empty()) update::checkNow();
+    updateNews = update::news(newsLang());
+    settingsSwipe = {}; setBar = {}; setScroll = 0; sj = 1; setInItems = true;
+    buildSettings();
+}
+
+void App::closeUpdatePage() {
+    updatePage = false;
+    settingsSwipe = {}; sj = updateRow;
+    buildSettings();
+}
+
+static std::string checkedText(long when, int tz) {           // «перевірено сьогодні о 14:20»
+    if (when <= 0) return "";
+    const time_t at = when + tz, now = time(nullptr) + tz;
+    tm c{}; gmtime_r(&at, &c);
+    char hm[8], date[8];
+    snprintf(hm, sizeof hm, "%02d:%02d", c.tm_hour % 24, c.tm_min % 60);
+    snprintf(date, sizeof date, "%02d.%02d", c.tm_mday % 32, (c.tm_mon + 1) % 13);
+    const long days = long(now / 86400 - at / 86400);
+    return " · " + (days == 0 ? i18n::fmt("перевірено сьогодні о %s", hm) : days == 1 ? i18n::fmt("перевірено вчора о %s", hm) : i18n::fmt("перевірено %s", date));
+}
+
+void App::buildUpdatePage(SetSection& s) {
+    s.title = T("Оновлення оболонки");
+    s.items.clear();
+    const auto st = update::status();
+    const std::string next = update::available();
+    const std::string now = "Onyx Shell " NXS_VERSION + checkedText(update::checked(), tzOffset);
+    SetItem hero{ SStatus, "", "" };
+    auto state = [&](int glyph, bool good, const char* title, std::string sub) { hero.glyph = glyph; hero.on = good; hero.label = title; hero.sub = std::move(sub); };
+    if (!updateReady.empty()) state(HeroDown, true, T("Є оновлення"), "Onyx Shell " + updateReady + " · " + i18n::fmt("зараз %s", NXS_VERSION));
+    else if (st == update::Downloading) { state(HeroDown, false, "", ""); hero.label = i18n::fmt("Завантаження %s", next.c_str()); hero.pct = update::progress(); }
+    else if (st == update::Checking) state(HeroBusy, false, T("Перевірка…"), now);
+    else if (st == update::Installed) state(HeroBusy, false, T("Перезавантаження…"), now);
+    else if (st == update::Failed || (st == update::Idle && update::checked() <= 0)) state(HeroFail, false, T("Не вдалося перевірити"), now);
+    else if (st == update::DownloadFailed || !next.empty()) state(HeroFail, false, T("Не вдалося завантажити"), now);
+    else state(HeroOk, true, T("Встановлено останню версію"), now);
+    s.items.push_back(std::move(hero));
+
+    if (st != update::Downloading && st != update::Installed) {   // під час перевірки кнопка лишається, щоб список не стрибав
+        SetItem go{ SAction, updateReady.empty() ? T("Перевірити оновлення") : T("Оновити"), "" };
+        go.change = [this](int) {
+            if (updateReady.empty()) { update::checkNow(); return; }
+            if (!sys::game::active()) { installUpdate(); return; }
+            Modal m{ T("Встановити оновлення?"), T("Консоль перезавантажиться. Запущену гру буде закрито."), {} };
+            m.badge = MIRestart; m.pair = true;
+            m.opts = { { T("Ні"), "", false, [this] { closeModal(); } }, { T("Оновити"), "", false, [this] { installUpdate(); } } };
+            openModal(std::move(m));
+        };
+        s.items.push_back(std::move(go));
+    }
+    s.items.back().cardEnd = true;
+    const size_t first = s.items.size();
+    for (const auto& n : updateNews.lines) s.items.push_back({ SNews, n, "" });
+    if (s.items.size() > first) s.items[first].above = i18n::fmt("Що нового в %s", updateNews.version.c_str());
+}
+
+std::string App::updateValue() const {                       // рядок «Перевірити оновлення» в «Оболонці»
+    if (!updateReady.empty()) return T("Є оновлення");
+    switch (update::status()) {
+    case update::Downloading: return std::to_string(update::progress()) + "%";
+    case update::Checking: return T("Перевірка…");
+    case update::DownloadFailed: return T("Не вдалося завантажити");
+    case update::Latest: return T("Найновіша версія");
+    case update::Failed: return T("Не вдалося перевірити");
+    default: return "";
+    }
+}
+
+// Стан оновлення змінився. Відсоток міняється до ста разів за завантаження, тож усі налаштування заново не збираємо:
+// це десятки запитів до системи, і список під час гортання смикався. Міняємо лише те, що показує стан.
+void App::updateTick() {
+    const int now = update::status() * 1000 + update::progress();
+    if (now == updateState) return;
+    const bool sameStep = now / 1000 == updateState / 1000;
+    updateState = now;
+    updateReady = update::readyVersion();
+    if (sets.empty() || !(zone == ZSet || (zone == ZModal && beforeModal == ZSet))) return;
+    if (!updatePage) { sets[0].items.back().value = updateValue(); return; }   // «Оболонка» — перша, цей рядок у ній останній
+    auto& items = sets[si].items;
+    if (sameStep) { if (items[0].pct >= 0) items[0].pct = update::progress(); return; }
+    updateNews = update::news(newsLang());
+    buildUpdatePage(sets[si]);
+    sj = std::clamp(sj, firstItem(), std::max(firstItem(), int(items.size()) - 1));
+    setKnob.assign(items.size(), 0.f);
+}
+
+// Край списку, за яким є ще пункти, розчиняється у фоні: видно, що список можна гортати, і тоді, коли смуги вже немає
+void App::fadeEdges(Color bg, float x, float w, float top, float view, float limit, float offset) {
+    constexpr float H = 44, OUT = 10;                        // OUT — на стільки список малюється за своїми межами (рамка фокуса)
+    auto edge = [&](float y, float dir, float more) {        // dir: 1 — низ, −1 — верх
+        const float a = std::clamp(more / H, 0.f, 1.f);
+        if (a <= 0) return;
+        const float y0 = y - dir * H, y1 = y + dir * OUT;
+        nvgBeginPath(vg); nvgRect(vg, x, std::min(y0, y1), w, H + OUT);
+        nvgFillPaint(vg, nvgLinearGradient(vg, 0, y0, 0, y, nvgRGBA(bg.r, bg.g, bg.b, 0), nvgRGBA(bg.r, bg.g, bg.b, Uint8(bg.a * a))));
+        nvgFill(vg);
+    };
+    edge(top, -1, offset); edge(top + view, 1, limit - offset);
 }
 
 void App::buildSettings() {
@@ -70,18 +182,9 @@ void App::buildSettings() {
         std::vector<std::string> acc; for (int k = 0; k < ACCENT_N; k++) acc.push_back(T(ACCENT_NAMES[ACCENT_ORDER[k]]));
         SetItem ai = choice(T("Колір акценту"), T(ACCENT_NAMES[std::clamp(cfg.accent, 0, ACCENT_N - 1)]), [this, pos](int d) {
             cfg.accent = ACCENT_ORDER[(pos + d + ACCENT_N * 4) % ACCENT_N]; markDirty(); }, acc, pos);
-        if (cfg.accent != ACCENT_GAME) { ai.swatch = true; ai.swatchC = rgb(ACCENTS[std::clamp(cfg.accent, 0, ACCENT_N - 1)]); }
+        for (int k = 0; k < ACCENT_N; k++) ai.optC.push_back(accentColor(ACCENT_ORDER[k]));   // кружечок кольору в рядку й у списку
         s.items.push_back(ai);
-        // рамка вибору: 0 — різнокольорова, 1 — як акцент, далі 2 + номер кольору з ACCENTS
-        std::vector<int> ringCode{ 0, 1 };
-        std::vector<std::string> ringName{ T("Як на Switch 2"), T("Як акцент") };
-        for (const int k : ACCENT_ORDER) if (k != ACCENT_GAME) { ringCode.push_back(2 + k); ringName.push_back(T(ACCENT_NAMES[k])); }
-        const int rp = int(std::find(ringCode.begin(), ringCode.end(), cfg.ring) - ringCode.begin()) % int(ringCode.size());
-        SetItem ri = choice(T("Колір рамки"), ringName[rp], [this, rp, ringCode](int d) {
-            const int n = int(ringCode.size());
-            cfg.ring = ringCode[((rp + d) % n + n) % n]; markDirty(); }, ringName, rp);
-        if (ringCode[rp] >= 2) { ri.swatch = true; ri.swatchC = rgb(ACCENTS[ringCode[rp] - 2]); }
-        s.items.push_back(ri);
+        s.items.push_back(toggle(T("Різнокольорова рамка"), cfg.wheel, [this](int) { cfg.wheel = !cfg.wheel; markDirty(); }));
         if (!bgs.empty()) {
             std::vector<std::string> names; for (auto& b : bgs) names.push_back(T(b.name.c_str()));
             const int cur = bgDefault();
@@ -106,22 +209,12 @@ void App::buildSettings() {
         s.items.push_back(toggle(T("Вкладка «Bluetooth» у швидкому меню"), cfg.quickBt, [this](int) { cfg.quickBt = !cfg.quickBt; markDirty(); }));
         s.items.back().sub = T("Меню, що відкривається довгим утриманням HOME");
         endCard(s);
-        {   // оновлення: сама перевіряє раз на добу й завантажує у фоні; тут — перевірити зараз або встановити завантажене
-            const auto st = update::status();
-            const std::string ready = update::readyVersion(), v = update::available();
-            if (!ready.empty()) {
-                s.items.push_back(action(T("Встановити оновлення"), "Onyx Shell " + ready, [this](int) { installUpdate(); }));
-                s.items.back().sub = T("Консоль перезавантажиться");
-            } else if (st == update::Downloading) {
-                s.items.push_back(info(i18n::fmt("Завантаження %s", v.c_str()), std::to_string(update::progress()) + "%"));
-            } else {
-                const std::string val = st == update::Checking ? std::string(T("Перевірка…"))
-                    : st == update::Installed ? std::string(T("Перезавантаження…"))
-                    : st == update::DownloadFailed ? std::string(T("Не вдалося завантажити"))
-                    : st == update::Latest ? std::string(T("Найновіша версія")) : st == update::Failed ? std::string(T("Не вдалося перевірити")) : std::string();
-                s.items.push_back(action(T("Перевірити оновлення"), val, [this](int) { update::checkNow(); buildSettings(); }));
-                s.items.back().sub = T("Сама — раз на добу, коли є інтернет");
-            }
+        s.items.push_back(action(T("Експортувати налаштування"), "", [this](int) { exportSettings(); }));
+        s.items.back().sub = T("Файл: sd:/config/onyxshell/settings.onyx. На іншій консолі поклади його туди ж — застосується сам");
+        endCard(s);
+        {   // сама перевіряє раз на добу й завантажує у фоні; A — сторінка зі станом і новинками
+            s.items.push_back(action(T("Перевірити оновлення"), updateValue(), [this](int) { openUpdatePage(); }));
+            s.items.back().sub = T("Сама — раз на добу, коли є інтернет");
         }
         sets.push_back(std::move(s));
     }
@@ -294,6 +387,14 @@ void App::buildSettings() {
             s.items.back().sub = T("Коли їх від'єднано, динамік не вмикається сам");
         }
         endCard(s);
+        if (const auto oc = overclock::state(); oc == overclock::On || oc == overclock::Off) {
+            s.items.push_back(toggle(T("Розгін"), oc == overclock::On, [this, on = oc != overclock::On](int) { overclock::set(on); cfg.overclock = on; markDirty(); }));
+            s.items.back().sub = T("Частоти — в оверлеї sys-clk");
+            endCard(s);
+        } else if (oc == overclock::Removed) {
+            s.items.push_back(info(T("Розгін"), T("Вимкнено в Kefir Hub")));
+            endCard(s);
+        }
         s.items.push_back(toggle(T("Автооновлення ігор"), au, [au](int) { sys::setAutoUpdate(!au); }));
         s.items.push_back(toggle(T("Автозавантаження куплених ігор"), ad, [ad](int) { sys::setAutoDownload(!ad); }));
         s.items.push_back(toggle(T("Надсилати дані про консоль"), up, [up](int) { sys::setInfoUpload(!up); }));
@@ -375,15 +476,18 @@ void App::buildSettings() {
         sets.push_back(std::move(s));
     }
     si = std::clamp(si, 0, int(sets.size()) - 1);
-    sj = std::clamp(sj, 0, std::max(0, int(sets[si].items.size()) - 1));
+    if (updatePage) buildUpdatePage(sets[si]);
+    sj = std::clamp(sj, firstItem(), std::max(firstItem(), int(sets[si].items.size()) - 1));
     setKnob.resize(sets[si].items.size());
     for (int i = 0; i < int(setKnob.size()); i++) setKnob[i] = sets[si].items[i].on ? 1.f : 0.f;
 }
 
 void App::openSettings() {
     if (bgOpen) closeBgPicker(false);
-    settingsSwipe = navSwipe = {}; navScroll = -1; navFollow = true;
-    versionTaps = 0;
+    settingsSwipe = navSwipe = {}; navBar = setBar = {}; navScroll = -1; navFollow = true;
+    versionTaps = 0; updatePage = false; copyGame = 0;
+    invalidateCopies();                                   // картку могли змінити по мережі
+    overclock::refresh();
     // нові файли в папці фонів підхоплюються при кожному відкритті
     refreshBgs();
     buildSettings();
@@ -413,12 +517,14 @@ void App::settingsChange(int dir) {
     if (it.kind == SChoice && !dir && it.open) { it.open(); return; }
     if (it.kind == SChoice && !dir && !it.opts.empty()) {        // A — список варіантів (як у Switch)
         Modal m{ it.label, "", {} };
-        for (int k = 0; k < int(it.opts.size()); k++)
+        for (int k = 0; k < int(it.opts.size()); k++) {
             m.opts.push_back({ it.opts[k], k == it.cur ? "•" : "", false, [this, it, k] {
                 closeModal();
                 if (k != it.cur) it.change(k - it.cur);       // звук вибору вже дав рядок вікна (pressFx) — без другого
                 if (zone == ZSet || (zone == ZModal && beforeModal == ZSet)) buildSettings();
             } });
+            if (k < int(it.optC.size())) m.opts.back().swatch = it.optC[k];
+        }
         openModal(std::move(m));
         if (it.cur >= 0 && it.cur < int(modal.opts.size())) mi = it.cur;
         return;
@@ -431,6 +537,29 @@ void App::settingsChange(int dir) {
     std::vector<float> keep = setKnob;
     if (zone == ZSet || (zone == ZModal && beforeModal == ZSet)) buildSettings();
     if (keep.size() == setKnob.size()) setKnob = keep;   // перемикач доїжджає анімацією
+}
+
+// Великий стан угорі сторінки оновлення: кружок зі значком, заголовок і рядок під ним або смуга завантаження
+void App::drawUpdateStatus(const SetItem& it, float x, float cy) {
+    constexpr float R = 32;
+    const float cx = x + R, tx = x + 2 * R + 22;
+    const Color c = it.on ? rgb(C_INK_DARK) : INK;
+    fillCircle(cx, cy, R, it.on ? accent() : rgb(C_ROW_HI));
+    NvgPen pen(c);
+    switch (it.glyph) {
+    case HeroOk: { const float v[] = { cx - 11, cy + 1, cx - 3, cy + 9, cx + 12, cy - 8 }; pen.poly(v, 3, 3.4f, false); break; }
+    case HeroDown: {
+        const float a[] = { cx, cy - 13, cx, cy + 6 }, b[] = { cx - 8, cy - 2, cx, cy + 6, cx + 8, cy - 2 }, d[] = { cx - 10, cy + 13, cx + 10, cy + 13 };
+        pen.poly(a, 2, 3.2f, false); pen.poly(b, 3, 3.2f, false); pen.poly(d, 2, 3.2f, false); break; }
+    case HeroBusy: { const float a = std::fmod(time * 5.f, 2 * NVG_PI); pen.arc(cx, cy, 13, a, a + 4.4f, 3.2f); break; }
+    case HeroFail: { const float v[] = { cx, cy - 12, cx, cy + 3 }; pen.poly(v, 2, 3.6f, false); pen.dot(cx, cy + 11, 2.4f); break; }
+    }
+    textMid(it.label, 24, Semi, tx, cy - 13, INK);
+    if (it.pct < 0) { textMid(it.sub, 16, Regular, tx, cy + 17, INK2); return; }
+    const float w = 420, p = w * std::clamp(it.pct / 100.f, 0.f, 1.f);
+    fillRound(tx, cy + 14, w, 6, 3, rgb(C_TRACK));
+    fillRound(tx, cy + 14, std::max(6.f, p), 6, 3, accent());
+    textMid(std::to_string(it.pct) + "%", 15, Regular, tx + w + 14, cy + 17, INK2);
 }
 
 // Екран налаштувань у стилі Switch 2: сірий фон, ліворуч розділи зі значками, праворуч пункти; зміна — просто в рядку
@@ -476,14 +605,10 @@ void App::drawSettings(float dt) {
         const float top = std::max(TOP, y - 2), end = std::min(TOP + viewH, y + SH + 2);
         if (end > top) hits.push_back({ { 0, top, DX, end - top }, HSetSec, i, 0 });
     }
+    fadeEdges(BG, 0, DX, TOP + slide, viewH, navSwipe.limit, navScroll);
     resetScissor();
-    if (navSwipe.limit > 0) {                                // роздільник водночас є смугою прокрутки списку розділів
-        const float x = DX - 2, y0 = TOP + slide;
-        const float contentH = navH - 4, thumbH = std::max(32.f, viewH * viewH / contentH);
-        const float offset = (viewH - thumbH) * (navScroll / navSwipe.limit);
-        fillRound(x, y0, 4, viewH, 2, TRK);
-        fillRound(x, y0 + offset, 4, thumbH, 2, INK2);
-    } else fillRect(DX, TOP, 1, 720 - TOP - 70, SEP);
+    fillRect(DX, TOP, 1, 720 - TOP - 70, SEP);
+    navBar.draw(DX - 9, TOP + slide, viewH, navSwipe.limit, navScroll, dt);
 
     // пункти
     SetSection& sec = sets[si];                       // не const: перенесені підписи пунктів запам'ятовуються в них
@@ -491,23 +616,22 @@ void App::drawSettings(float dt) {
                         sec.items[sj].kind != SVersion || nowSec() >= versionDeadline))
         versionTaps = 0;
     const float RX = DX + 26, RW = 1280 - EDGE - RX;
-    text(sec.name, 24, Semi, RX + 4, 46 + slide, INK, Left, int(RW));   // як у Switch 2: назва відкритого розділу над пунктами
+    text(sec.title.empty() ? sec.name : sec.title, 24, Semi, RX + 4, 46 + slide, INK, Left, int(RW));   // як у Switch 2: назва відкритого розділу над пунктами
     // Підпис під пунктом переноситься по словах (не більше двох рядків), а не обрізається трикрапкою.
     // Рядки рахуються один раз — при першому малюванні пункту (buildSettings створює пункти заново).
     const int subW = int(RW * .66f);
     auto subLines = [&](SetItem& it) -> const std::vector<std::string>& {
-        if (!it.subWrap.empty() || it.sub.empty()) return it.subWrap;
-        it.subWrap = wrapText(it.sub, 14, Regular, subW, 2);
+        if (it.subWrap.empty()) it.subWrap = it.kind == SNews ? wrap(it.label, 17, Regular, int(RW - 46 - 22)) : wrap(it.sub, 14, Regular, subW, 2);
         return it.subWrap;
     };
-    auto rowH = [&](SetItem& it) { return it.sub.empty() ? 64.f : subLines(it).size() > 1 ? 98.f : 80.f; };
+    auto rowH = [&](SetItem& it) { return it.kind == SStatus ? 112.f : it.kind == SNews ? 34.f + 24 * std::max<size_t>(1, subLines(it).size()) : it.sub.empty() ? 64.f : subLines(it).size() > 1 ? 98.f : 80.f; };
     // Пункти зібрані в картки: усередині — тонка лінія між рядками, між картками — проміжок
     constexpr float CARD_GAP = 18;
     const int nItems = int(sec.items.size());
     auto lastInCard = [&](int i) { return i == nItems - 1 || sec.items[i].cardEnd; };
     std::vector<float> ys(sec.items.size());
     float acc = 0;
-    for (int i = 0; i < nItems; i++) { ys[i] = acc; acc += rowH(sec.items[i]) + (lastInCard(i) ? CARD_GAP : 1); }
+    for (int i = 0; i < nItems; i++) { if (!sec.items[i].above.empty()) acc += 32; ys[i] = acc; acc += rowH(sec.items[i]) + (lastInCard(i) ? CARD_GAP : 1); }
     const float contentH = sec.note.empty() ? std::max(0.f, acc - CARD_GAP) : acc + 72;
     const float maxScroll = std::max(0.f, contentH - viewH);
     settingsSwipe.area = { DX, TOP, 1280 - DX - 24, viewH };
@@ -517,11 +641,11 @@ void App::drawSettings(float dt) {
     if (swiping && !sec.items.empty()) {
         // Keep the nearest fully visible item selected without moving the list back.
         while (sj+1 < int(ys.size()) && ys[sj] < setScroll) ++sj;
-        while (sj > 0 && ys[sj] + rowH(sec.items[sj]) > setScroll + viewH) --sj;
+        while (sj > firstItem() && ys[sj] + rowH(sec.items[sj]) > setScroll + viewH) --sj;
         setInItems = true; setSlide = -1;
     } else if (setInItems && !sec.items.empty()) {
         const float top = ys[sj], bot = top + rowH(sec.items[sj]);
-        target = sj == int(sec.items.size()) - 1 ? maxScroll : std::clamp(setScroll, bot - viewH, top);
+        target = sj == int(sec.items.size()) - 1 ? maxScroll : std::clamp(setScroll, bot + 44 - viewH, top - 44);   // вибраний — не під розчиненим краєм
     }
     setScroll = std::clamp(approach(setScroll, target, dt, 11), 0.f, maxScroll);
     scissor(RX - 16, TOP - 10, RW + 32, viewH + 20);
@@ -532,11 +656,16 @@ void App::drawSettings(float dt) {
         if (y1 > TOP - 16 && y0 < TOP + viewH + 16) fillRound(RX, y0, RW, y1 - y0, R_M, ROWC);
         first = i + 1;
     }
+    auto pushRow = [&](int i, float y, float h) {              // зона дотику — лише видима частина рядка
+        const float hitTop = std::max(TOP, y), hitEnd = std::min(TOP + viewH, y + h);
+        if (hitEnd > hitTop) hits.push_back({ { RX, hitTop, RW, hitEnd - hitTop }, HSetItem, i, 0 });
+    };
     float y = TOP - setScroll + slide;
     for (int i = 0; i < int(sec.items.size()); i++) {
         SetItem& it = sec.items[i];
         y = TOP - setScroll + slide + ys[i];
         const float h = rowH(it);
+        if (!it.above.empty()) textMid(it.above, 15, Medium, RX + 22, y - 20, INK2);   // заголовок над карткою
         if (y + h < TOP - 16 || y > TOP + viewH + 16) continue;          // прокручено за межі — не малюємо
         const bool f = setInItems && i == sj;
         const bool top = i == 0 || lastInCard(i - 1), bottom = lastInCard(i);
@@ -545,8 +674,21 @@ void App::drawSettings(float dt) {
         const float ps = f ? pressScale("set" + std::to_string(i)) : 1.f;
         const float dw = RW * (1 - ps) / 2, dh = h * (1 - ps) / 2;
         if (f) { fillRound(RX + dw, y + dh, RW - 2 * dw, h - 2 * dh, rr, rgb(C_ROW_HI)); if (zone == ZSet && !sliding()) focusRect(RX + dw, y + dh, RW - 2 * dw, h - 2 * dh, rr); }
-        const float lx = RX + 22, rx = RX + RW - 22;
+        const float lx = RX + 22 + (it.game ? 60 : 0), rx = RX + RW - 22;
+        if (it.kind == SStatus) { drawUpdateStatus(it, lx, y + h / 2); continue; }
+        if (it.game) {
+            const Tile* t = tileOf(it.game);
+            if (t) wantCover(*const_cast<Tile*>(t));
+            if (t && t->icon) image(t->icon, RX + 22, y + h / 2 - 22, 44, 44, 8);
+            else { fillRound(RX + 22, y + h / 2 - 22, 44, 44, 8, rgb(C_ROW_HI)); textMid(firstLetter(it.label), 20, Semi, RX + 44, y + h / 2, INK2, Center); }
+        }
         const auto& wrap = subLines(it);
+        if (it.kind == SNews) {
+            fillCircle(lx + 5, y + 29, 3, accent());
+            for (size_t k = 0; k < wrap.size(); k++) textMid(wrap[k], 17, Regular, lx + 24, y + 29 + k * 24, INK);
+            pushRow(i, y, h);
+            continue;
+        }
         const int nSub = int(wrap.size());
         const float ly = y + h / 2 - (nSub == 0 ? 0.f : nSub == 1 ? 11.f : 21.f);
         const Color lc = it.danger ? DANGER : (it.kind == SInfo || it.kind == SVersion) ? INK2 : INK;
@@ -576,7 +718,7 @@ void App::drawSettings(float dt) {
                 icon(it.open ? icons::ChevronRight : icons::ChevronDown, rx - 7, cy, 18, cc);   // «›» — відкриває окремий екран
                 const int vw = std::min(textWidth(it.value, 17, Regular), room - 30);
                 textMid(it.value, 17, Regular, rx - 22, cy, INK2, Right, room - 30);
-                if (it.swatch) fillCircle(rx - 22 - vw - 16, cy, 9, it.swatchC);
+                if (it.cur < int(it.optC.size())) fillCircle(rx - 22 - vw - 16, cy, 9, it.optC[it.cur]);
             }
             break;
         case SPair: {
@@ -587,7 +729,7 @@ void App::drawSettings(float dt) {
             }
             break;
         }
-        case SCommand: break;
+        case SCommand: case SStatus: case SNews: break;       // стан і новинки намальовані вище
         case SAction:
             if (it.glyph >= 0) { icon(it.glyph, rx - 11, cy, 22, f ? INK : INK2); break; }   // дія зі своїм значком — без стрілки
             if (!it.value.empty()) textMid(it.value, 16, Regular, rx - 22, cy, INK2, Right, room - 22);
@@ -603,26 +745,20 @@ void App::drawSettings(float dt) {
             textMid(it.value, 17, Medium, rx, cy, INK, Right, room);
             break;
         }
-        const float hitTop = std::max(TOP,y), hitEnd = std::min(TOP+viewH,y+h);
-        if (hitEnd > hitTop) hits.push_back({ { RX, hitTop, RW, hitEnd-hitTop }, HSetItem, i, 0 });
+        pushRow(i, y, h);
     }
     if (!sec.note.empty()) {
         // примітка під пунктами (лише де справді потрібна), з перенесенням по словах
         // рядки примітки рахуються один раз на текст (а не щокадру з виміром кожного слова)
         if (noteKey != sec.note) {
-            noteKey = sec.note; noteLines = wrapText(sec.note, 14, Regular, int(RW - 36));
+            noteKey = sec.note; noteLines = wrap(sec.note, 14, Regular, int(RW - 36));
         }
         float ny = TOP - setScroll + slide + acc - CARD_GAP + 16;
         for (auto& l : noteLines) { text(l, 14, Regular, RX + 18, ny, INK3); ny += 21; }
     }
+    fadeEdges(BG, RX - 16, RW + 32, TOP + slide, viewH, maxScroll, setScroll);
     resetScissor();
-    if (maxScroll > 0) {
-        const float x = RX + RW + 16, y0 = TOP + slide;
-        const float thumbH = std::max(32.f, viewH * viewH / contentH);
-        const float offset = (viewH - thumbH) * (setScroll / maxScroll);
-        fillRound(x, y0, 4, viewH, 2, TRK);
-        fillRound(x, y0 + offset, 4, thumbH, 2, INK2);
-    }
+    setBar.draw(RX + RW + 16, TOP + slide, viewH, maxScroll, setScroll, dt);
     nvgGlobalAlpha(vg, 1.f);
 }
 

@@ -60,8 +60,8 @@ Light windows (controllers, keyboard, profile) open over the living menu.
 
 Rule: the screen is never empty. Whatever goes away does so under something already drawn.
 
-- **Game to menu (HOME).** The overlay fades the menu background over the game (`COVER`) and answers `COVERED`. Only then does the core take the screen and show the menu. The menu reports `Ready` after its first shown frame, and the cover fades out.
-- **Menu to game.** The core creates the game, the overlay covers the menu, and the menu freezes at the same time. The game starts only once the menu no longer draws.
+- **Game to menu (HOME).** The overlay fades the screen to black over the game (`COVER`) and answers `COVERED`. Only then does the core take the screen and show the menu. The menu reports `Ready` after its first shown frame, and the cover fades out.
+- **Menu to game.** The core creates the game, the overlay covers the menu with black, and at the same time the menu itself fades to black and freezes: the system keeps its last frame on screen until the game draws its first. The game starts only once the menu no longer draws.
 - **HOME input.** The core handles both short presses and holds. In the menu, a raw HID event waits for a quick release or a system message. The overlay forwards holds to the core and handles them locally if the core is unavailable.
 - **Who has the screen.** Messages 1 and 2 tell the core whether it's in the foreground. The core gets them and forwards them to the menu.
 
@@ -113,7 +113,7 @@ Without our overlay (with the stock one installed), the menu shows the lock scre
 
 ## Updates
 
-The menu checks the latest GitHub release once a day, at start and whenever it comes back on screen (`source/update.cpp`), over HTTPS through the system `ssl` service, with the console's own certificates. A newer version is downloaded in the background into `config/onyxshell/update/`, and every file is checked against the SHA-256 digest from the GitHub API. Nothing changes until **Install update**: then the files move into place and the console restarts.
+The menu checks the latest GitHub release once a day, at start and whenever it comes back on screen (`source/update.cpp`), over HTTPS through the system `ssl` service, with the console's own certificates. A newer version is downloaded in the background into `config/onyxshell/update/`, and every file is checked against the SHA-256 digest from the GitHub API. The pill next to the avatar then says **Update available** and opens a window with the changes, taken from the release description (`source/notes.hpp`: the bold start of each item, and the Ukrainian list from the `<!-- uk … -->` comment). Nothing changes until **Update**: then the files move into place and the console restarts.
 
 - The core with the menu (`exefs.nsp`) takes effect after the restart. The resource container is open while the menu runs, so it goes in as `onyxshell.nro.new`, and the core swaps it in before the menu first shows. If the menu doesn't come up with it, the core restores the previous one (`onyxshell.nro.previous`).
 - The overlay, the loader in the Mii editor slot and the switcher are replaced only where they already exist: a console that kept the stock overlay keeps it.

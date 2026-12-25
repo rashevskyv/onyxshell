@@ -4,6 +4,7 @@
 #include "haptics.hpp"
 #include "theme.hpp"
 #include "ports.hpp"
+#include "bt_audio.hpp"
 #include "i18n.hpp"
 #include <thread>
 #include <unordered_map>
@@ -27,6 +28,7 @@
 #include <malloc.h>
 #include "homeipc.hpp"
 #include "uiport.hpp"
+#include "logfile.hpp"
 
 namespace sys {
 // обмін з ядром onyxcore (реалізація — нижче, біля game)
@@ -37,7 +39,8 @@ static void ipcDrain();
 static bool waitReply(u64& out, u64 ms);
 static void homeStart();
 
-static bool okNs, okPdm, okAcc, okPsm, okNifm, okSetsys, okSpl, okBpc, okCaps, okSet, okSetcal;
+static bool okNs, okPdm, okAcc, okPsm, okSetsys, okSpl, okBpc, okCaps, okSet, okSetcal;
+static std::atomic<bool> okNifm{ false };                // мережа з'являється трохи згодом: див. statusLoop
 
 static Event recordsEvent{}, cardFailure{}, cardUpdate{};
 
@@ -79,11 +82,14 @@ static Thread g_statThread;
 // Колір рамки для onyxoverlay: пише фоновий потік. З «кольором від гри» він міняється майже на кожен рух по ряду,
 // а запис на SD у головному потоці — це пропущені кадри.
 static std::atomic<s64> g_accentWant{ -1 };
-static void flushAccent() { const s64 v = g_accentWant.exchange(-1); if (v >= 0) theme::write(unsigned(v & 0xFFFFFF), int(v >> 32) - 1); }
-void saveAccent(s64 colors) { g_accentWant = colors; }
+static void flushAccent() { const s64 v = g_accentWant.exchange(-1); if (v >= 0) theme::writeAccent(unsigned(v)); }
+void saveAccent(unsigned rgb) { g_accentWant = rgb; }
 static std::atomic<bool> g_parked{ false };
 static UEvent g_unparkEv;                                // меню знову показують: будить потік статусу
 static void statusLoop(void*) {
+    // Після ввімкнення консолі nifm відповідає аж за 430–470 мс. Меню на неї не чекає: до того мережа — «не підключено».
+    okNifm = R_SUCCEEDED(nifmInitialize(NifmServiceType_System));
+    if (!okNifm) log("nifm: not available");
     while (!g_statQuit.load(std::memory_order_relaxed)) {
         if (g_parked) {                                      // за грою — спати до показу меню
             flushAccent();
@@ -99,7 +105,7 @@ static void statusLoop(void*) {
     }
 }
 static void startStatusWatch() {
-    g_statPower = power(); g_statNet = net();            // на старті служби відповідають — перший знімок одразу
+    g_statPower = power();                               // перший знімок одразу
     if (R_SUCCEEDED(threadCreate(&g_statThread, statusLoop, nullptr, nullptr, 0x4000, 0x3B, -2))) {
         if (R_SUCCEEDED(threadStart(&g_statThread))) return;
         threadClose(&g_statThread);
@@ -141,7 +147,6 @@ void init() {
     okPdm    = R_SUCCEEDED(pdmqryInitialize());
     okAcc    = R_SUCCEEDED(accountInitialize(AccountServiceType_System));
     okPsm    = R_SUCCEEDED(psmInitialize());
-    okNifm   = R_SUCCEEDED(nifmInitialize(NifmServiceType_System));
     okSetsys = R_SUCCEEDED(setsysInitialize());
     okSpl    = R_SUCCEEDED(splInitialize());
     okBpc    = R_SUCCEEDED(bpcInitialize());
@@ -450,11 +455,7 @@ Net net() {
         n.bars = n.connected ? int(std::min<u32>(strength, 3)) : 0;
         if (type == NifmInternetConnectionType_Ethernet && n.connected) n.bars = 3;
     }
-    if (!n.airplane && bluetoothEnabled() && hosversionAtLeast(13, 0, 0) && ports::exists("btm:sys") && R_SUCCEEDED(btmsysInitialize())) {   // навушники: коротка сесія, їх рахує libnx
-        BtmAudioDevice list[8]{}; s32 cnt = 0;
-        n.headset = R_SUCCEEDED(btmsysGetConnectedAudioDevices(list, 8, &cnt)) && cnt > 0;
-        btmsysExit();
-    }
+    n.headset = !n.airplane && bluetoothEnabled() && btAudioConnected();
     return n;
 }
 
@@ -916,13 +917,7 @@ void vibrateUpdate() { haptics::update(); }
 
 // ---------- журнал і Альбом ----------
 void log(const char* fmt, ...) {
-    FILE* f = fopen("sdmc:/config/onyxshell/shell.log", "a");
-    if (!f) return;
-    u64 ms = armTicksToNs(armGetSystemTick()) / 1000000ULL;
-    fprintf(f, "[%8lu] ", (unsigned long)ms);
-    va_list ap; va_start(ap, fmt); vfprintf(f, fmt, ap); va_end(ap);
-    fputc('\n', f);
-    fclose(f);
+    va_list ap; va_start(ap, fmt); logLine("", fmt, ap); va_end(ap);
 }
 
 

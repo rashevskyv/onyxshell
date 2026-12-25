@@ -460,7 +460,7 @@ bool App::drawBgScreen(float dt) {
     if (bgBack && (zone != ZSet || setA > .99f)) bgBack = false;
     drawHints();
     modalA = approach(modalA, zone == ZModal ? 1.f : 0.f, dt, 20);
-    drawModal();
+    drawModal(dt);
     char sig[64]; snprintf(sig, sizeof sig, "b%d:%d:%d:%d:%d", int(zone), int(bgAlbum), bgSel, albumSel, mi);
     if (lastFocusSig != sig) {
         if (!lastFocusSig.empty()) { if (cfg.haptics) sys::vibrateTick(); if (zone == lastZone) snd::play(snd::Focus); }

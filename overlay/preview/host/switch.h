@@ -30,7 +30,8 @@ inline u32 pct = 64;
 inline bool charger = false;
 inline const char* gameName = "The Legend of a Very Long Game Name: Definitive Edition";
 inline unsigned char* iconJpg = nullptr; inline size_t iconSize = 0;
-inline u8 fb[2048 * 720 * 4];
+inline u8 fbs[2][2048 * 720 * 4];              // два буфери по черзі, як на консолі
+inline u8* fb = fbs[0];                       // той, що на екрані
 inline u64 tick() { using namespace std::chrono; return (u64)duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count() * 192 / 10000; }
 inline u64 extraNs = 0;                        // перегляд «перемотує» час між кадрами
 }

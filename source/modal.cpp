@@ -69,8 +69,8 @@ Modal App::gameModal(const Tile* t, const std::string& title) {
 // Вікно гри як на Switch 2: обкладинка ліворуч, назва й текст праворуч, дві кнопки на всю ширину знизу.
 void App::drawGameCard(float a) {
     const float W = 640, PAD = 36, S = 150, GAP = 32, BAR = 76, TX = PAD + S + GAP, TW = W - TX - PAD;
-    const auto titleL = wrapText(modal.title, 24, Semi, int(TW), 3);
-    const auto subL = modal.sub.empty() ? std::vector<std::string>{} : wrapText(modal.sub, 17, Regular, int(TW), 3);
+    const auto titleL = wrap(modal.title, 24, Semi, TW, 3);
+    const auto subL = wrap(modal.sub, 17, Regular, TW, 3);
     const float textH = titleL.size() * 30 + (subL.empty() ? 0 : 10 + subL.size() * 23);
     const float bodyH = std::max(S, textH) + 2 * PAD, H = bodyH + BAR;
 
@@ -149,7 +149,30 @@ bool App::drawButtonBar(float x, float by, float W, float BAR, float a, float* r
     return ring;
 }
 
-void App::drawModal() {
+// Список новинок на всю ширину вікна: пункти через тонку лінію; довший за вікно — гортається пальцем і ↑ ↓
+void App::drawNews(float x, float top, float w, float h, float full, float a, float dt) {
+    const float limit = std::max(0.f, full - h);
+    choiceSwipe.area = { x, top, w, h };
+    choiceSwipe.limit = limit;
+    if (drag == DSettingsList && dragMoved) newsTo = modalScroll = std::clamp(modalScroll, 0.f, limit);
+    else modalScroll = approach(modalScroll, newsTo, dt, 14);
+    scissor(x, top, w, h);
+    float y = top - modalScroll;
+    for (const auto& item : modal.news) {
+        const float ih = item.size() * NEWS_LINE + NEWS_GAP;
+        if (y + ih > top && y < top + h) {
+            fillCircle(x + 35, y + (NEWS_GAP + NEWS_LINE) / 2, 3, withA(accent(), a));
+            for (size_t i = 0; i < item.size(); i++) textMid(item[i], 20, Medium, x + NEWS_X, y + (NEWS_GAP + NEWS_LINE) / 2 + i * NEWS_LINE, withA(INK, a));
+            if (&item != &modal.news.front()) fillRect(x, y, w, 1, withA(rgb(C_SEP_DIALOG), a));
+        }
+        y += ih;
+    }
+    fadeEdges(withA(rgb(C_DIALOG), a), x, w, top, h, limit, modalScroll);
+    resetScissor();
+    if (a > .99f) newsBar.draw(x + w - 12, top + 4, h - 8, limit, modalScroll, dt);
+}
+
+void App::drawModal(float dt) {
     if (modalA < .01f) return;
     const float a = modalA;
     if (modal.lookSheet) { drawLookSheet(a); return; }
@@ -157,12 +180,12 @@ void App::drawModal() {
     if (modal.pair && modal.icon && !modal.cover2) { drawGameCard(a); return; }
     // Як вікна Switch у темній темі: сіре вікно, кнопки на всю ширину знизу через тонку лінію, головна дія — кольоровим текстом
     const Color SURF = rgb(C_DIALOG), SURF2 = rgb(C_DIALOG_HI);
-    const float W = modal.fileLines.empty() ? 440 : 640, PAD = 28, IW = W - 2 * PAD, BAR = 64;
+    const float W = !modal.news.empty() ? NEWS_W : modal.fileLines.empty() ? 440 : 640, PAD = 28, IW = W - 2 * PAD, BAR = 64;
     fillRect(0, 0, 1280, 720, rgb(0x000000, Uint8(190 * a)));
     hits.push_back({ { 0, 0, 1280, 720 }, HShade, 0, 0 });
 
-    const auto titleL = wrapText(modal.title, 24, Semi, int(IW));
-    const auto subL = modal.sub.empty() ? std::vector<std::string>{} : wrapText(modal.sub, 15, Regular, int(IW - 20));
+    const auto titleL = wrap(modal.title, 24, Semi, IW);
+    const auto subL = wrap(modal.sub, 15, Regular, IW - 20);
     const bool hasCover = bool(modal.icon) || modal.hasGlow, two = bool(modal.cover2);
     const bool hasAvatar = bool(modal.avatar) || !modal.letter.empty();
     const float topH = two ? 120 : hasCover ? (modal.pair ? 120 : 88) : hasAvatar ? 88 : modal.badge != MINone ? 72 : 0;
@@ -174,6 +197,10 @@ void App::drawModal() {
     if (!modal.fileLines.empty()) H += 14 + modal.fileLines.size() * 22;
     if (!subL.empty()) H += 8 + subL.size() * 22;
     if (!modal.stats.empty()) H += 16 + 64;
+    float newsFull = 0;
+    for (const auto& item : modal.news) newsFull += item.size() * NEWS_LINE + NEWS_GAP;
+    const float newsH = std::min(newsFull, 720 - 2 * 40 - H - 20 - BAR);
+    if (newsFull > 0) H += newsH - 8;                                          // 20 над списком замість 28 над кнопками
     // довгий список (мова системи тощо): вікно не вище за екран, список прокручується за фокусом
     const float listFull = list ? n * (ROW + RGAP) - RGAP : 0;
     const float listH = list ? std::min(listFull, std::max(ROW, 720 - 2 * 40 - (H + 22 + 18 + 20 + PAD))) : 0;
@@ -239,6 +266,7 @@ void App::drawModal() {
         cy += 64;
     }
 
+    if (newsFull > 0) drawNews(x, cy + 20, W, newsH, newsFull, a, dt);
     float rt[5] = {}; bool ring = false;
     if (list) {
         cy += 22;
@@ -267,7 +295,8 @@ void App::drawModal() {
             const float ow = IW * ps, oh = ROW * ps, ox = x + PAD + (IW - ow) / 2, oy = ry + (ROW - oh) / 2;
             fillRound(ox, oy, ow, oh, R_S, withA(SURF2, ra));
             float lx = ox + 18;
-            if (o.img) { image(o.img, lx, oy + oh / 2 - 16, 32, 32, 16, ra); lx += 44; }
+            if (o.swatch.a) { fillCircle(lx + 9, oy + oh / 2, 9, withA(o.swatch, ra)); lx += 32; }
+            else if (o.img) { image(o.img, lx, oy + oh / 2 - 16, 32, 32, 16, ra); lx += 44; }
             else if (o.icon != MINone) { mIcon(o.icon, lx + 11, oy + oh / 2, withA(rgb(0xb4afa7), ra)); lx += 36; }
             textMid(o.label, 16, Medium, lx, oy + oh / 2, withA(o.danger ? rgb(0xff8a80) : INK, ra), Left, int(ox + ow - lx - 100));
             if (!o.hint.empty()) textMid(o.hint, 13, Regular, ox + ow - 18, oy + oh / 2, withA(INK3, ra), Right);

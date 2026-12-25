@@ -39,6 +39,9 @@ def main():
     tag = "v" + v
     if subprocess.run(["gh", "release", "view", tag, "--repo", REPO], capture_output=True).returncode == 0:
         sys.exit(f"{tag} already exists. Build a new version first (tools/deploy.py).")
+    notes = Path(ROOT, "docs", f"{tag}.md")
+    if notes.exists() and "<!-- uk\n" not in notes.read_text("utf-8"):   # the update window shows this list in Ukrainian (source/notes.hpp)
+        sys.exit(f"docs/{tag}.md has no Ukrainian list:\n<!-- uk\n- Новинка\n-->")
     stage = os.path.join(ROOT, "build", "release")   # asset names come from file names: copy under the release names
     os.makedirs(stage, exist_ok=True)
     archive = Path(stage, f"onyxshell-{v}.zip")
@@ -52,7 +55,6 @@ def main():
     with zipfile.ZipFile(archive) as z:
         if z.testzip():
             sys.exit("Archive verification failed")
-    notes = Path(ROOT, "docs", f"{tag}.md")
     # Окремі файли — для оновлення з самої консолі (source/update.cpp): воно завантажує їх і звіряє з SHA-256 від GitHub
     raw = []
     for src, name, _ in ASSETS:

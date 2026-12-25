@@ -23,7 +23,6 @@ SetItem option(const char* name, std::vector<std::string> labels, int current, s
     it.change = [current, n = int(it.opts.size()), change](int d) { change((current + d + n) % n); };
     return it;
 }
-bool sameUser(AccountUid a, AccountUid b) { return a.uid[0] == b.uid[0] && a.uid[1] == b.uid[1]; }
 }
 
 void App::deviceSettings() {
@@ -40,6 +39,7 @@ void App::deviceSettings() {
     sets.back().groupStart = true;
     section(T("Пам’ять"), icons::Storage, &App::storageItems);
     section(T("Акумулятор"), icons::Battery, &App::batteryItems);
+    section(T("Резервні копії"), icons::Backup, &App::copiesItems);
     section(T("Дата й час"), icons::Clock, &App::clockItems);
     section(T("Телевізор"), icons::Screen, &App::tvItems);
     section(T("Сповіщення"), icons::History, &App::historyItems);
@@ -58,7 +58,12 @@ void App::settingsTick() {
         sizeThread.join();
         if (!stopSizes) { sizes = std::move(sizeResult); sizesValid = true; }
         stopSizes = false;
-        if (page == icons::Storage) { buildSettings(); hits.clear(); }
+        if (page == icons::Storage) {
+            const auto focus = sj < int(sets[si].items.size()) ? sets[si].items[sj].label : std::string();
+            buildSettings(); hits.clear();
+            const auto& items = sets[si].items;              // порядок змінився — фокус лишається на тій самій грі
+            for (int i = 0; i < int(items.size()); ++i) if (items[i].label == focus) { sj = i; break; }
+        }
     }
     if (audioScanning && armGetSystemTick() >= audioDeadline) {
         btmsysStopAudioDeviceDiscovery();
@@ -264,7 +269,8 @@ void App::tvItems(SetSection& s) {
 
 std::string spaceLabel(u64 size) {
     char buf[48];
-    if (size >= (1ULL<<30)) snprintf(buf,sizeof buf,"%.2f GB",double(size)/(1ULL<<30));
+    if (size && size < (1ULL<<20)) snprintf(buf,sizeof buf,"%llu KB",(unsigned long long)((size+1023)>>10));
+    else if (size >= (1ULL<<30)) snprintf(buf,sizeof buf,"%.2f GB",double(size)/(1ULL<<30));
     else snprintf(buf,sizeof buf,"%.1f MB",double(size)/(1ULL<<20));
     return buf;
 }
@@ -306,18 +312,26 @@ void App::storageItems(SetSection& s) {
             sizesDone=true;
         });
     }
+    struct Line { u64 bytes; const Tile* tile; const SizeEntry* size; };
+    std::vector<Line> order;                                  // найбільші зверху: сюди йдуть по вільне місце
     for (const auto& t: tiles) {
         if (t.g.id==sys::kAppSlotId) continue;
+        const auto e=std::find_if(sizes.begin(),sizes.end(),[&](const SizeEntry& x){return x.id==t.g.id;});
+        const auto* size=e==sizes.end() ? nullptr : &*e;
+        order.push_back({size ? size->internal+size->sd : 0,&t,size});
+    }
+    std::stable_sort(order.begin(),order.end(),[](const Line& a,const Line& b){return a.bytes>b.bytes;});
+    for (const auto& [bytes,tile,size]: order) {
+        const Tile& t=*tile;
         const u64 id=t.g.id;
         auto it=row(t.g.name, sizesValid ? "—" : "…");
-        for (const auto& e:sizes) if (e.id==id) {
-            it.value=spaceLabel(e.internal+e.sd);
-            if (e.internal) it.sub=std::string(T("Пам'ять консолі"))+" "+spaceLabel(e.internal);
-            if (e.sd) it.sub+=std::string(e.internal?" · ":"")+T("SD-карта")+" "+spaceLabel(e.sd);
-            break;
+        if (size) {
+            it.value=spaceLabel(bytes);
+            if (size->internal) it.sub=std::string(T("Пам'ять консолі"))+" "+spaceLabel(size->internal);
+            if (size->sd) it.sub+=std::string(size->internal?" · ":"")+T("SD-карта")+" "+spaceLabel(size->sd);
         }
         if (t.g.onCard) it.sub=std::string(T("Картридж"))+(it.sub.empty() ? "" : " · "+it.sub);
-        else if (!isKefirForwarder(t.g) && id!=sys::kAppSlotId && !sys::game::active()) {
+        else if (!isKefirForwarder(t.g) && !sys::game::active()) {
             it.kind=SAction;
             it.change=[this,id](int) {
                 if (sys::game::active()) return;
@@ -354,6 +368,7 @@ void App::removeProfile(AccountUid uid,std::string name) {
             auto current=sys::users();
             bool found=std::any_of(current.begin(),current.end(),[&](const auto& u){return sameUser(u.uid,uid) && u.name==name;});
             if (!found || current.size()<2 || sys::game::active()) { notify(T("Не вдалося видалити профіль")); return; }
+            stopCopies();
             if (!sys::deleteProfile(uid)) { notify(T("Не вдалося видалити профіль")); return; }
             modalA=0;
             reloadUsers();

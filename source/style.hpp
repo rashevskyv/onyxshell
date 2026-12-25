@@ -23,20 +23,31 @@ constexpr unsigned C_INK = 0xf2f2f2, C_INK2 = 0xbdbdbd, C_INK3 = 0x8c8c8c, C_INK
 constexpr unsigned C_BAT_LOW = 0xe5534b, C_BAT_CHARGE = 0x5ccf5a, C_ICON_DIM = 0x4a4743;
 constexpr float R_S = 12, R_M = 20, R_L = 28;
 constexpr float FOCUS_W = 4;
-// Рамка фокуса — колесо кольорів, як на Switch 2: ті самі кольори й рух, що в Ultrahand і Kefir Hub (або один колір із налаштувань).
-// Чотири опори через чверть кола (синій, крижаний, барвінковий, рожевий), оберт за годинниковою стрілкою за 6 с;
-// крижаний і рожевий пульсують чотири рази за оберт. Однаково в оболонці й оверлеї.
+// Перелив рамки фокуса (як на Switch 2) з кольору акценту: основний градієнт між двома зсувами відтінку,
+// світліший відблиск поверх під іншим кутом. Однаково в оболонці й оверлеї.
+constexpr float SHIMMER_A0 = 35, SHIMMER_A1 = -10, SHIMMER_H0 = 85, SHIMMER_H1 = -40, SHIMMER_HV = 1.25f, SHIMMER_HA = .55f;
+// Той самий колір 0xRRGGBB зі зсувом відтінку (градуси) і множником яскравості (значення HSV)
+inline unsigned hueShift(unsigned hex, float deg, float val = 1.f) {
+    float r = ((hex >> 16) & 255) / 255.f, g = ((hex >> 8) & 255) / 255.f, b = (hex & 255) / 255.f;
+    const float mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b), d = mx - mn;
+    float h = 0;
+    if (d > 1e-5f) h = mx == r ? std::fmod((g - b) / d, 6.f) : mx == g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h = std::fmod(h * 60 + deg + 720.f, 360.f);
+    const float s = mx > 0 ? d / mx : 0, v = mx * val > 1 ? 1 : mx * val;
+    const float C = v * s, X = C * (1 - std::fabs(std::fmod(h / 60, 2.f) - 1)), m = v - C;
+    float rr = 0, gg = 0, bb = 0;
+    if (h < 60) { rr = C; gg = X; } else if (h < 120) { rr = X; gg = C; } else if (h < 180) { gg = C; bb = X; }
+    else if (h < 240) { gg = X; bb = C; } else if (h < 300) { rr = X; bb = C; } else { rr = C; bb = X; }
+    auto q = [](float f) { return unsigned(f * 255 + .5f); };
+    return (q(rr + m) << 16) | (q(gg + m) << 8) | q(bb + m);
+}
+// Різнокольорова рамка: чотири опори через чверть периметра (синій, крижаний, барвінковий, рожевий), оберт за годинниковою
+// стрілкою за 6 с; крижаний і рожевий пульсують чотири рази за оберт. Між опорами колір міняється лінійно.
 struct Wheel {
     struct C { float r, g, b; };                              // 0–255
     C c[4]; float rot;
     static C lerp(C a, C b, float t) { return { a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t }; }
-    // one — свій колір рамки (0xRRGGBB): ті самі опори, але з його світлішого й темнішого відтінків; −1 — кольори Switch 2
-    explicit Wheel(double seconds, int one = -1) : rot(float(std::fmod(seconds, 6.0) / 6.0)) {
-        if (one >= 0) {
-            const C b{ float(one >> 16 & 255), float(one >> 8 & 255), float(one & 255) };
-            c[0] = b; c[1] = c[3] = lerp(b, { 255, 255, 255 }, .55f); c[2] = lerp(b, { 0, 0, 0 }, .25f);
-            return;
-        }
+    explicit Wheel(double seconds) : rot(float(std::fmod(seconds, 6.0) / 6.0)) {
         auto pulse = [this](float lag) { return (std::cos(6.2831853f * (4 * rot - lag)) + 1) / 2; };
         c[0] = { 0x00, 0x66, 0xff };
         c[1] = lerp({ 0xee, 0xff, 0xff }, { 0xaa, 0xee, 0xff }, pulse(0));
@@ -49,6 +60,8 @@ struct Wheel {
         if (av >= au) return av < 1e-6f ? 0 : v < 0 ? (u / av + 1) / 8 : .5f + (1 - u / av) / 8;
         return u > 0 ? .25f + (v / au + 1) / 8 : .75f + (1 - v / au) / 8;
     }
+    // Опора припадає на те саме місце кожної сторони: частка 0–1 від її початку. Сторона — це рівно два лінійні відрізки.
+    float stop() const { return rot * 4 - std::floor(rot * 4); }
     C at(float s) const {
         s -= rot; s = (s - std::floor(s)) * 4;
         const int i = int(s) & 3;

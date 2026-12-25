@@ -40,7 +40,7 @@ A successful pairing replaces the previous PC key. The Windows account stores it
 
 **Developer options → Control from PC without confirmation** is off by default and can only be changed on the console. When it is on, the paired PC can write, move and delete SD files, install a build with `onyx_deploy` and restart the console with `onyx_restart` or `onyx_system reboot` without a prompt. These also work on the lock screen, so the PC can reconnect after a restart. Everything else on the lock screen is refused. Restart and deploy are still refused while a game is open. Profiles, saves, HOME switching, launches and game memory keep their prompts.
 
-Anyone with the paired key gets the same access, so use it only on your own console and network. The Bridge is closed while the console sleeps, while a game is on screen and while a system window is open. **Forget PC** turns this option off.
+Anyone with the paired key gets the same access, so use it only on your own console and network. The Bridge is closed while the console sleeps, while a game is on screen and while a system window is open. **Forget PC** or pairing another PC turns this option off. It is never part of an exported settings file.
 
 ## Tools
 

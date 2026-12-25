@@ -323,7 +323,7 @@ void App::drawTest() {
         for (const auto& t : test.trails) polyline(t.xy.data(), int(t.xy.size() / 2), 6, accent());
         textMid(T("Перевірка екрана"), 24, Semi, 640, 60, INK, Center);
         float y = 320;
-        for (const auto& l : wrapText(T("Проведіть пальцем по всьому екрану: незафарбоване місце не відчуває дотику."), 20, Regular, 700)) { textMid(l, 20, Regular, 640, y, INK2, Center); y += 30; }
+        for (const auto& l : wrap(T("Проведіть пальцем по всьому екрану: незафарбоване місце не відчуває дотику."), 20, Regular, 700)) { textMid(l, 20, Regular, 640, y, INK2, Center); y += 30; }
         const int n = int(test.cells.count());
         char b[96]; snprintf(b, sizeof b, T("Перевірено: %d%%"), n * 100 / (COLS * ROWS));
         textMid(n == COLS * ROWS ? T("Працює весь екран") : b, 20, Semi, 640, y + 16, n == COLS * ROWS ? rgb(C_BAT_CHARGE) : INK, Center);
@@ -352,7 +352,7 @@ void App::drawTest() {
                 continue;
             }
             float y = 548;
-            auto say = [&](const char* s, Color color) { for (const auto& l : wrapText(s, 19, Medium, 480)) { textMid(l, 19, Medium, x, y, color, Center); y += 28; } };
+            auto say = [&](const char* s, Color color) { for (const auto& l : wrap(s, 19, Medium, 480)) { textMid(l, 19, Medium, x, y, color, Center); y += 28; } };
             if (c.again) say(T("Не зараховано, повторіть"), INK);
             say(T(c.wait ? "Спершу відкалібруйте інший стік" : ready ? "Є! Тепер відпустіть стік" : STEP[c.stage]), ready ? rgb(C_BAT_CHARGE) : INK2);
             if (c.on && c.stage == StageRotate) say((std::to_string(c.laps) + " / " + std::to_string(LAPS)).c_str(), ready ? rgb(C_BAT_CHARGE) : INK);
@@ -373,7 +373,7 @@ void App::drawTest() {
         stick(STICK_X[s], STICK_Y[s], STICK_R, test.stick[s], test.held & m, test.seen & m, STICK_Y[s] + STICK_R + 22);
     }
     float y = 250;
-    auto note = [&](const char* s) { for (const auto& l : wrapText(s, 17, Regular, 400)) { textMid(l, 17, Regular, 640, y, INK2, Center); y += 26; } y += 16; };
+    auto note = [&](const char* s) { for (const auto& l : wrap(s, 17, Regular, 400)) { textMid(l, 17, Regular, 640, y, INK2, Center); y += 26; } y += 16; };
     note(T("Перевірена кнопка має зелену рамку. Стік теж натискається."));
     note(T("Кнопку HOME і кнопку знімка тут перевірити не можна."));
     note(T("Кнопки SL і SR працюють, коли Joy-Con від'єднано від консолі."));

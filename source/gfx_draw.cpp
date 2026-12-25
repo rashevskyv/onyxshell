@@ -89,23 +89,6 @@ static size_t unitEnd(const std::string& s, size_t i) {
     return i;
 }
 
-std::vector<std::string> wrapText(const std::string& s, int size, Weight w, int maxw, int maxLines) {
-    std::vector<std::string> out;
-    size_t start = 0, end = 0;                                // рядок — s[start, end)
-    for (size_t b = 0; b < s.size();) {
-        if (s[b] == ' ') { b++; continue; }
-        const size_t e = unitEnd(s, b);
-        if (end > start && textWidth(s.substr(start, e - start), size, w) > maxw) {
-            if (maxLines && int(out.size()) == maxLines - 1) { out.push_back(ellipsize(s.substr(start), size, w, maxw)); return out; }
-            out.push_back(s.substr(start, end - start));
-            start = b;
-        } else if (end == 0) start = b;
-        end = b = e;
-    }
-    if (end > start) out.push_back(s.substr(start, end - start));
-    return out;
-}
-
 // Підписи з обмеженням ширини малюються щокадру: результат запам'ятовуємо (рядок, розмір, вага, ширина → що малювати),
 // щоб не міряти текст 60 разів на секунду. Кеш невеликий і просто очищається, коли розростається.
 std::string ellipsize(const std::string& s, int size, Weight w, int maxw) {
@@ -117,6 +100,30 @@ std::string ellipsize(const std::string& s, int size, Weight w, int maxw) {
     if (it != cache.end()) return it->second;
     if (cache.size() > 1024) cache.clear();
     return cache.emplace(std::move(key), ellipsizeRaw(s, size, w, maxw)).first->second;
+}
+
+// Вікна переносять свій текст щокадру, тож результат теж запам'ятовуємо
+std::vector<std::string> wrap(const std::string& s, int size, Weight w, int maxw, int maxLines) {
+    if (s.empty()) return {};
+    static std::unordered_map<std::string, std::vector<std::string>> cache;
+    std::string key = s;
+    key += '\x1f'; key += char(size); key += char(int(w)); key += std::to_string(maxw) + "/" + std::to_string(maxLines);
+    if (const auto it = cache.find(key); it != cache.end()) return it->second;
+    std::vector<std::string> out;
+    size_t start = 0, end = 0;                                // рядок — s[start, end)
+    for (size_t b = 0; b < s.size();) {
+        if (s[b] == ' ') { b++; continue; }
+        const size_t e = unitEnd(s, b);
+        if (end > start && textWidth(s.substr(start, e - start), size, w) > maxw) {
+            if (maxLines && int(out.size()) == maxLines - 1) { end = s.size(); break; }
+            out.push_back(s.substr(start, end - start));
+            start = b;
+        } else if (end == 0) start = b;
+        end = b = e;
+    }
+    if (end > start) out.push_back(ellipsizeRaw(s.substr(start, end - start), size, w, maxLines ? maxw : 0));
+    if (cache.size() > 256) cache.clear();
+    return cache.emplace(std::move(key), std::move(out)).first->second;
 }
 
 void text(const std::string& s0, int size, Weight w, float x, float y, Color c, Align a, int maxw) {

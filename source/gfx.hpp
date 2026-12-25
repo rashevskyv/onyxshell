@@ -14,6 +14,8 @@
 struct Color { Uint8 r, g, b, a; };
 inline Color rgb(uint32_t hex, Uint8 a = 255) { return { Uint8(hex >> 16), Uint8(hex >> 8), Uint8(hex), a }; }
 inline Color withA(Color c, float a) { c.a = Uint8(std::clamp(a, 0.f, 1.f) * c.a); return c; }
+// Той самий колір зі зсувом відтінку (див. style::hueShift)
+inline Color hueShift(Color c, float deg, float val = 1.f) { return rgb(style::hueShift((unsigned(c.r) << 16) | (unsigned(c.g) << 8) | c.b, deg, val), c.a); }
 inline Color mix(Color a, Color b, float t) {
     auto l = [t](Uint8 x, Uint8 y) { return Uint8(x + (y - x) * t); };
     return { l(a.r, b.r), l(a.g, b.g), l(a.b, b.b), l(a.a, b.a) };
@@ -48,8 +50,8 @@ void beginFrame();
     int  textWidth(const std::string& s, int size, Weight w);
     void text(const std::string& s, int size, Weight w, float x, float y, Color c, Align a = Left, int maxw = 0);
     void cjkFonts(int lang);                      // порядок системних шрифтів з ієрогліфами — під мову оболонки
-    std::vector<std::string> wrapText(const std::string& s, int size, Weight w, int maxw, int maxLines = 0);   // перенос по словах, а японською й китайською — між знаками
     std::string ellipsize(const std::string& s, int size, Weight w, int maxw);
+    std::vector<std::string> wrap(const std::string& s, int size, Weight w, int maxw, int maxLines = 0);   // по словах, а японською й китайською — між знаками; не влазить у maxLines — останній рядок з трикрапкою
     void textMid(const std::string& s, int size, Weight w, float x, float cy, Color c, Align a = Left, int maxw = 0);   // cy — центр рядка
     void textCentered(const std::string& s, int size, Weight w, float cx, float cy, Color c);   // точно по центру видимих літер
     void letterCentered(const std::string& s, int size, Weight w, float cx, float cy, Color c);   // одна літера: центр за її шириною, без округлення до пікселя

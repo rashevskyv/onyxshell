@@ -52,7 +52,7 @@ bool App::bridgeTools(const std::string& op) {
             else if (hit.kind==HSetSec && i>=0 && i<int(sets.size())) label=sets[i].name;
             else if (hit.kind==HSetItem && zone==ZSet && i>=0 && i<int(sets[si].items.size())) label=sets[si].items[i].label;
             else if (hit.kind==HTopItem && i>=TopAvatar && i<=TopPower) {
-                static const char* const top[TopPower+1]={"Profile","Playing","Tabs","Album","Kefir Hub","Search","Settings","Power"};
+                static const char* const top[TopPower+1]={"Profile","Playing","Update","Tabs","Album","Kefir Hub","Search","Settings","Power"};
                 label=top[i];
             } else continue;
             char loc[96];
@@ -212,6 +212,7 @@ bool App::bridgeTools(const std::string& op) {
             if (!restore && verb!="save backup "+titleId(game.id)) continue;
             const auto msg=restore?T("Замінити збереження резервною копією?"):T("Створити резервну копію збереження?");
             return confirm(std::string(msg)+" "+game.name+" · "+name,[this,uid,id=game.id,restore]{
+                stopCopies();
                 if (bridge::startSave(id,uid,restore)) {
                     bridgeResult="busy";
                     notify(T("Обробка збереження…"));
