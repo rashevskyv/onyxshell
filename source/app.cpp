@@ -72,6 +72,7 @@ void App::updateLibrary(float dt) {
 // Новий список ігор: незмінені (без назви — «запис не змінився») беруть із плиток дані й текстуру, решта — нові плитки
 void App::applyGames(std::vector<sys::Game> games) {
     const u64 selected = li < int(libOrd.size()) ? tiles[view[lv(li)]].g.id : 0;
+    markNew(games);                                       // доки в tiles ще попередній список
     std::vector<Tile> next;
     next.reserve(games.size());
     for (auto& g: games) {

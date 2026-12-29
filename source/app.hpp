@@ -669,6 +669,15 @@ private:
     std::unordered_map<std::string,u64> gamePins;
     bool pinned(CardRef c) const { return c.hb ? nros[c.index].star : gamePins.count(gameKey(tiles[view[lv(c.index)]].g.id)) > 0; }
     void togglePin(const std::string& key);
+    // Щойно встановлені ігри (new.txt: «час G <id>»): в «Усіх іграх» — одразу за першою і з крапкою, поки не запустили
+    std::unordered_map<std::string,u64> newGames;
+    u64 newSince(CardRef c) const {                       // 0 — не нова
+        if (c.hb) return 0;
+        const auto& g = tiles[view[lv(c.index)]].g;
+        const auto it = newGames.find(gameKey(g.id));
+        return it != newGames.end() && playedAt(g) < it->second ? it->second : 0;
+    }
+    void markNew(const std::vector<sys::Game>& games);    // порівняти новий список із плитками
     std::vector<CardRef> allCards;
     std::vector<std::string> allKeys;                     // ключі allCards з минулої збірки: щоб курсор лишався на тій самій картці
     std::vector<std::pair<std::string,u64>> allHb;

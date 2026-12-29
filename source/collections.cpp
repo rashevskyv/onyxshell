@@ -1,5 +1,6 @@
 #include "app.hpp"
 #include <unordered_map>
+#include <unordered_set>
 #include <ctime>
 
 namespace ui {
@@ -280,6 +281,7 @@ constexpr auto allFile = "sdmc:/config/onyxshell/allgames.txt";      // .nro, д
 constexpr auto timesFile = "sdmc:/config/onyxshell/nrotimes.txt";    // коли що запускали з меню
 constexpr auto pinsFile = "sdmc:/config/onyxshell/pins.txt";         // закріплені ігри
 constexpr auto playFile = "sdmc:/config/onyxshell/nroplay.txt";      // хвилини в .nro
+constexpr auto newFile = "sdmc:/config/onyxshell/new.txt";           // щойно встановлені ігри
 
 // Усі файли — рядки «число ключ»
 template<class F> void readTimes(const char* path, F&& add) {
@@ -327,6 +329,22 @@ void App::loadLaunchTimes() {
     readTimes(timesFile, [&](std::string key, u64 t) { launchTimes[std::move(key)] = t; });
     readTimes(pinsFile, [&](std::string key, u64 t) { gamePins[std::move(key)] = t; });
     readTimes(playFile, [&](std::string key, u64 t) { nroPlay.minutes[std::move(key)] = t; });
+    readTimes(newFile, [&](std::string key, u64 t) { newGames[std::move(key)] = t; });
+}
+
+void App::markNew(const std::vector<sys::Game>& games) {
+    if (tiles.empty()) return;                            // першого списку порівнювати нема з чим
+    std::unordered_set<u64> had;
+    for (const auto& t : tiles) had.insert(t.g.id);
+    bool changed = false;
+    for (const auto& g : games)
+        // recordTime 0 — картридж без запису: його немає в кеші, тож «новим» був би щоразу. Kefir ставить свій форвардер наново
+        if (g.recordTime && !had.count(g.id) && g.id != sys::kAppSlotId && !isKefirForwarder(g)) {
+            newGames[gameKey(g.id)] = u64(::time(nullptr));
+            changed = true;
+            sys::log("new game: %016lX", (unsigned long)g.id);
+        }
+    if (changed) writeTimes(newFile, newGames);
 }
 
 void App::countNro(const std::string& next) {
@@ -472,6 +490,10 @@ void App::buildAllCards() {
         };
         const auto it = std::max_element(allCards.begin(), allCards.end(), [&](CardRef a, CardRef b) { return opened(a) < opened(b); });
         if (opened(*it)) { std::rotate(allCards.begin(), it, it + 1); lead = 1; }
+    }
+    if (q.empty() && !newGames.empty()) {                 // нові — одразу за першою, найсвіжіші попереду, перед закріпленими
+        const auto fresh = std::stable_partition(allCards.begin() + lead, allCards.end(), [&](CardRef r) { return newSince(r) > 0; });
+        std::stable_sort(allCards.begin() + lead, fresh, [&](CardRef a, CardRef b) { return newSince(a) > newSince(b); });
     }
     // Kefir Hub — інструмент, його місце в доці; форвардер Kefir щоразу ставить наново, тож ховаємо плитку, а не програму. Запущений чи
     // відкритий останнім — перший, як усі: інакше після закриття плитка зникала на очах. Без hbmenu.nro кнопки в доці немає — плитка

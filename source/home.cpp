@@ -201,9 +201,8 @@ void App::drawDock(float dt) {
         const float size = ps * dockGrow[k].x * m.scale;
         const bool color = b.item == TopKefir && kefir && !cfg.kefirLetter;       // справжній значок Kefir Hub (кольоровий) замість літери
         if (color && !kefirIconTried) {
-            kefirIconTried = true;
             const auto jpg = sys::nroIconJpg("sdmc:/hbmenu.nro");
-            if (!jpg.empty()) covers::request(kKefirIconKey, jpg);
+            kefirIconTried = jpg.empty() || covers::request(kKefirIconKey, jpg);   // черга повна — спитаємо в наступному кадрі
         }
         // Значок — круг діаметром 199 з 256 точок на темно-зеленому тлі: беремо лише круг (196 — без зеленої облямівки) і на 20 % більшим
         if (color && kefirIcon) imageCircle(kefirIcon, cx, Y + m.dy, 19 * size, 196.f / 256);
@@ -567,6 +566,18 @@ void App::drawCard(int tab, int pos, float tx, float ty, float w, float a, bool 
         const float pw = std::min(w - 16 * k, textWidth(label, int(fs), Semi) + 36 * k);
         fillRound(tx + (w - pw) / 2, ty + w - ph - 10 * k, pw, ph, ph / 2, withA(rgb(0x000000), a * .78f));
         textCentered(label, int(fs), Semi, tx + w / 2, ty + w - ph / 2 - 10 * k, withA(rgb(C_BAT_CHARGE), a));
+    }
+    if (newSince(card)) {                                     // щойно встановлена: зелена плашка «Нова» на значку й зелена риска під ним
+        fillRound(tx + w * .15f, ty + w + 6, w * .7f, 5, 2.5f, withA(rgb(C_BAT_CHARGE), a));
+        if (w >= 90) {                                        // на дрібних значках списку лишається тільки риска
+            const float k = std::clamp(w / 216.f, .7f, 1.25f), ph = 34 * k;
+            const std::string label = T("Нова");
+            float fs = 22 * k;
+            if (const float tw = float(textWidth(label, int(fs), Semi)); tw > w - 32 * k) fs *= (w - 32 * k) / tw;
+            const float pw = textWidth(label, int(fs), Semi) + 28 * k;
+            fillRound(tx + (w - pw) / 2, ty + w - ph - 8 * k, pw, ph, ph / 2, withA(rgb(C_BAT_CHARGE), a));
+            textCentered(label, int(fs), Semi, tx + w / 2, ty + w - ph / 2 - 8 * k, withA(rgb(0x0b1f10), a));
+        }
     }
     if (ring) gameRing(tx, ty, w, w, r, a, focusKey, dt);
 }

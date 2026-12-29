@@ -110,7 +110,7 @@ static const char* const EN[][2] = {
     { "Останній запуск", "Last played" },
     { "Час у грі", "Play time" },
     { "Вибрано", "Selected" },
-    { "Грає", "Playing" }, { "Як усюди", "Same as everywhere" },
+    { "Грає", "Playing" }, { "Нова", "New" }, { "Як усюди", "Same as everywhere" },
  { "Оновлення · %d%%", "Update · %d%%" },
     { "Onyx Shell ще не встановлено як HOME-меню (немає atmosphere/contents/0100000000001000/exefs.nsp).", "Onyx Shell isn't installed as the HOME menu yet (atmosphere/contents/0100000000001000/exefs.nsp is missing)." },
     { "Усі ігри", "All games" }, { "Тут поки порожньо", "Nothing here yet" },
