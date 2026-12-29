@@ -2,7 +2,7 @@
 
 Usage: python tools/release.py [--dry-run]
 
-Builds every part, then creates the release v<version> on dmhol/onyxshell with the
+Builds every part, then creates the release v<version> on rashevskyv/onyxshell with the
 ZIP for people and the separate files that consoles download to update themselves. The tag must not exist yet. Needs the GitHub CLI (gh), signed in.
 """
 import os
@@ -14,7 +14,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-REPO = "dmhol/onyxshell"
+REPO = "rashevskyv/onyxshell"
 
 # file on disk -> name in the release, and where it goes on the SD card
 ASSETS = [

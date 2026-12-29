@@ -32,7 +32,7 @@ Onyx Shell замінює HOME-меню Switch. Виглядає спокійн�
 
 Потрібен Atmosphère на emuMMC. Перевірено на прошивці 23.6 з Atmosphère 1.12.3 (Kefir). Для homebrew як повноцінної програми ще потрібні сигпатчі.
 
-**В один клік (Windows).** Завантажте `onyxshell-<версія>.zip` з [останнього релізу](https://github.com/dmhol/onyxshell/releases/latest) і розпакуйте. Увімкніть FTP на Switch (Sphaira чи ftpd), запустіть `install.bat`, введіть IP консолі й перезавантажте її. Оновлення — так само, з новим ZIP.
+**В один клік (Windows).** Завантажте `onyxshell-<версія>.zip` з [останнього релізу](https://github.com/rashevskyv/onyxshell/releases/latest) і розпакуйте. Увімкніть FTP на Switch (Sphaira чи ftpd), запустіть `install.bat`, введіть IP консолі й перезавантажте її. Оновлення — так само, з новим ZIP.
 
 **Вручну.** Скопіюйте файли й перезавантажте консоль:
 

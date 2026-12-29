@@ -32,7 +32,7 @@ Onyx Shell replaces the Switch HOME menu. It looks calm: true black for OLED scr
 
 You need Atmosphère on emuMMC. Tested on firmware 23.6 with Atmosphère 1.12.3 (Kefir). Homebrew as a full app also needs signature patches.
 
-**One click (Windows).** Download `onyxshell-<version>.zip` from the [latest release](https://github.com/dmhol/onyxshell/releases/latest) and extract it. Start FTP on the Switch (Sphaira or ftpd), run `install.bat`, type the console's IP and restart the Switch. To update, do the same with the new ZIP.
+**One click (Windows).** Download `onyxshell-<version>.zip` from the [latest release](https://github.com/rashevskyv/onyxshell/releases/latest) and extract it. Start FTP on the Switch (Sphaira or ftpd), run `install.bat`, type the console's IP and restart the Switch. To update, do the same with the new ZIP.
 
 **By hand.** Copy the files and restart:
 

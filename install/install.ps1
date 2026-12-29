@@ -9,7 +9,7 @@ $ErrorActionPreference = "Stop"
 trap { Write-Host ""; Write-Host $_.Exception.Message -ForegroundColor Red; exit 1 }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Repo = "dmhol/onyxshell"
+$Repo = "rashevskyv/onyxshell"
 
 # release file -> places on the SD card
 $Parts = @(
