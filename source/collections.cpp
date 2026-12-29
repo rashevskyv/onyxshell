@@ -344,6 +344,13 @@ void App::markNew(const std::vector<sys::Game>& games) {
             changed = true;
             sys::log("new game: %016lX", (unsigned long)g.id);
         }
+    // Якщо нові всі ігри, то не нова жодна: мітка на кожній нічого не виділяє
+    const bool allNew = !newGames.empty() && std::all_of(games.begin(), games.end(), [&](const sys::Game& g) {
+        if (g.id == sys::kAppSlotId || isKefirForwarder(g)) return true;
+        const auto it = newGames.find(gameKey(g.id));
+        return it != newGames.end() && playedAt(g) < it->second;
+    });
+    if (allNew) { newGames.clear(); changed = true; }
     if (changed) writeTimes(newFile, newGames);
 }
 
