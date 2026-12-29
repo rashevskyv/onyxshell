@@ -419,14 +419,19 @@ void App::drawLibrary(float dt) {
     // Вкладки — у верхньому рядку, в капсулі за розміром вмісту, по центру екрана. Між аватаром («островом») і значками
     // (tabsL / tabsR з drawTop) капсула лише зсувається, щоб не налізти; не влазить — займає весь проміжок і прокручується.
     // L і R — тьмяні літери по краях усередині; вибрана — світліша пігулка, що їде між вкладками.
-    // Видно, поки ними користуються: стік на вкладках або щойно перемикали (L/R, дотик); далі за 2,5 с гаснуть.
+    // Розгорнуті, поки ними користуються: стік на вкладках або щойно перемикали (L/R, дотик); далі за 2,5 с згортаються
+    // в смужку «L ▬▬ ▬ R» (по відрізку на вкладку) — видно, скільки вкладок і яка вибрана.
     tabMoveA = approach(tabMoveA, zone == ZMove ? 1.f : 0.f, dt, 14);
     const bool tabsUsed = topOn(TopTabs) || zone == ZMove || time - tabsShowAt < 2.5f;
     tabsA = approach(tabsA, tabsUsed ? 1.f : 0.f, dt, tabsUsed ? 14.f : 5.f);
-    if (tabsA > .01f) {
+    int shownTabs = 0;
+    for (int t : tabOrder) shownTabs += tabShown(t);
+    if (tabsA > .01f || shownTabs > 1) {                      // одна вкладка — згортати нема в що
         nvgSave(vg);
-        nvgGlobalAlpha(vg, tabsA);
-        constexpr float H = 52, P = 6, gap = 2, side = 40;     // side — місце під L / R усередині капсули
+        if (shownTabs < 2) nvgGlobalAlpha(vg, tabsA);
+        const float open = shownTabs > 1 ? tabsA : 1.f;       // 1 — розгорнуті, 0 — смужка
+        const float H = 30 + 22 * open, side = 30 + 10 * open;   // side — місце під L / R усередині капсули
+        constexpr float P = 6, gap = 2;
         const float cy = TOP_Y, y = cy - H / 2;
         constexpr float TABS_MAX = 480;                       // вкладки не ширші: більше — прокручуються всередині капсули
         const float avail = std::clamp(tabsR - tabsL - 2 * side, 0.f, TABS_MAX);
@@ -447,17 +452,32 @@ void App::drawLibrary(float dt) {
             if (moving) { sp.step(pos[p],dt,5.f,.75f); pos[p] = sp.x; } else sp = { pos[p], 0.f };
         }
         tabNudge.step(0,dt,6.f,.5f);
-        const float width = std::min(avail,total);
+        constexpr float SEG = 18, ON = 18, DOT_H = 5, DOT_GAP = 6;   // згорнуті: як смужка гортання під доком
+        const float stripW = shownTabs * (SEG + DOT_GAP) - DOT_GAP + ON;
+        const float fullW = std::min(avail,total);
+        const float width = stripW + (fullW - stripW) * open;
         const float capW = width + 2 * side, capL = std::clamp(640 - capW / 2, tabsL, std::max(tabsL, tabsR - capW)) + tabNudge.x, capR = capL + capW;
         const float left = capL + side;
-        const float target = std::clamp(pos[cur]+widths[cur]/2-width/2,0.f,total-width);
-        tabOffset = std::clamp(approach(tabOffset,target,dt,12),0.f,total-width);
+        const float target = std::clamp(pos[cur]+widths[cur]/2-fullW/2,0.f,total-fullW);
+        tabOffset = std::clamp(approach(tabOffset,target,dt,12),0.f,total-fullW);
         if (moving) libTabSp = { float(cur), 0.f };          // підкладка їде разом із вкладкою
         else libTabSp.step(float(cur),dt,5.f,.85f);
         const float f = std::clamp(libTabSp.x,0.f,float(n-1));
         const int i = int(f), j = std::min(i+1,n-1);
         const float x = left-tabOffset;
         backing(capL, y, capW, H, H / 2);
+        if (open < .99f) {                                    // смужка: довший акцентний відрізок — вибрана вкладка
+            float dx = left;
+            for (int p=0; p<n; ++p) {
+                if (widths[p] <= 0) continue;
+                const float on = std::max(0.f, 1-std::fabs(f-p)), w = SEG + ON * on;
+                fillRound(dx, cy - DOT_H / 2, w, DOT_H, DOT_H / 2, withA(mix(INK, accent(), on), (1-open) * (.32f + .68f * on)));
+                dx += w + DOT_GAP;
+            }
+            if (open < .5f) hits.push_back({{left,y,width,H},HLibTab,libTab,0});   // дотик по смужці розгортає вкладки
+        }
+        nvgSave(vg);
+        nvgGlobalAlpha(vg, open);
         scissor(left,y,width,H);
         const float sx = x+pos[i]+(pos[j]-pos[i])*(f-i), sw = widths[i]+(widths[j]-widths[i])*(f-i), sh = H - 2 * P;
         fillRound(sx, y + P, sw, sh, sh / 2, rgb(0xffffff, Uint8(40 + 21 * tabMoveA)));
@@ -469,9 +489,10 @@ void App::drawLibrary(float dt) {
             const float on = 1-std::min(1.f,std::fabs(f-p)), mid = x+pos[p]+widths[p]/2;
             const float edge = std::clamp(std::min(mid-left, left+width-mid) / FADE, 0.f, 1.f);
             textMid(tabName(t),18,Semi,mid,cy,withA(mix(INK3,INK,on),edge),Center,int(widths[p]-28));
-            if (tabsA > .5f) hits.push_back({{l,y,r-l,H},HLibTab,t,0});
+            if (open > .5f) hits.push_back({{l,y,r-l,H},HLibTab,t,0});
         }
         resetScissor();
+        nvgRestore(vg);
         if (const float ra = topOn(TopTabs) ? 1.f : tabMoveA; ra > .01f) {   // фокус стіком чи переміщення — та сама переливна рамка, по вибраній вкладці
             const float g = 3 + FOCUS_W, fx = std::max(left, sx) - g, fw = std::min(left + width, sx + sw) - std::max(left, sx) + 2 * g, fy = y + P - g, fh = sh + 2 * g;
             shimmerStroke(ra, fx, fy, fw, fh, fh / 2);
@@ -483,7 +504,7 @@ void App::drawLibrary(float dt) {
             const float flash = zone == ZMove ? (isL == (tabMoveDir < 0) ? std::clamp(1.f - (time - tabMoveAt) / .25f, 0.f, 1.f) : 0.f)
                               : libSwitch < 1.f && (isL == (libSwitchDir < 0)) ? 1.f - libSwitch : 0.f;
             textCentered(label,15,Semi,bx,cy,enabled ? mix(INK2,INK,flash) : withA(INK3,.5f));
-            if (enabled && tabsA > .5f) hits.push_back({{bx-side/2,y,side,H},HLibTab,dest,0});
+            if (enabled) hits.push_back({{bx-side/2,y,side,H},HLibTab,dest,0});
         };
         bumper(capL + side / 2 + 2,"L",nextTab(-1));
         bumper(capR - side / 2 - 2,"R",nextTab(1));

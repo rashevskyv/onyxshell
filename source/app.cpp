@@ -1019,7 +1019,7 @@ void App::handleTap(float x, float y) {
         }
         case HLibTab:
             if (zone == ZMove) { if (h.idx != libTab) moveTab(tabPos(h.idx) > tabPos(libTab) ? 1 : -1); return; }
-            zone = ZLib; setLibTab(h.idx); return;
+            zone = ZLib; tabsShowAt = time; setLibTab(h.idx); return;   // дотик по згорнутій смужці — та сама вкладка, лише розгорнути
         case HSetSec:
             openSection(h.idx); return;
         case HSetItem: {
