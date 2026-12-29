@@ -52,10 +52,11 @@ void bindTarget(dk::Image* color, dk::Image* depthImg, int w, int h) {
 }
 
 // Почати малювання в ціль: очистити, намалювати під інтерфейсом (шейдерний фон), далі — NanoVG розміром vw×vh
-void beginPass(dk::Image* color, dk::Image* depthImg, int w, int h, const std::function<void()>& under, float vw, float vh, float ratio) {
+void beginPass(dk::Image* color, dk::Image* depthImg, int w, int h, const std::function<void()>& under, float vw, float vh, float ratio, float clearA = 1.f) {
     cmdMem.begin(cmd);
+    cmd.barrier(DkBarrier_Full, DkInvalidateFlags_Image);     // прохід може читати текстуру, намальовану щойно попереднім
     bindTarget(color, depthImg, w, h);
-    cmd.clearColor(0, DkColorMask_RGBA, 0.f, 0.f, 0.f, 1.f);
+    cmd.clearColor(0, DkColorMask_RGBA, 0.f, 0.f, 0.f, clearA);
     if (depthImg) cmd.clearDepthStencil(true, 1.f, 0xFF, 0);
     if (under) under();
     queue.submitCommands(cmdMem.end(cmd));
@@ -309,13 +310,13 @@ void topoForget() {
 }
 
 // ---------- мініатюра в окрему текстуру ----------
-Image renderThumb(int tw, int th, const std::function<void()>& under, const std::function<void()>& draw) {
+Image renderThumb(int tw, int th, const std::function<void()>& under, const std::function<void()>& draw, bool transparent) {
     if (!vg || tw <= 0 || th <= 0) return {};
-    const int id = renderer->CreateRenderTexture(tw, th, DkImageFormat_RGBA8_Unorm, 0);
+    const int id = renderer->CreateRenderTexture(tw, th, DkImageFormat_RGBA8_Unorm, transparent ? NVG_IMAGE_PREMULTIPLIED : 0);
     if (!id) return {};
     dk::Image thumbDepth; CMemPool::Handle thumbDepthMem;
     initImage(thumbDepth, thumbDepthMem, tw, th, DkImageFormat_Z24S8, DkImageFlags_UsageRender);   // трафарет — NanoVG без нього не заповнить складні контури
-    beginPass(renderer->GetImage(id), &thumbDepth, tw, th, under, float(tw), float(th), 1.f);
+    beginPass(renderer->GetImage(id), &thumbDepth, tw, th, under, float(tw), float(th), 1.f, transparent ? 0.f : 1.f);
     nvgScale(vg, float(tw) / W, float(th) / H);
     if (draw) draw();
     nvgEndFrame(vg);

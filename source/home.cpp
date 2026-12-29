@@ -410,11 +410,16 @@ void App::drawHints() {
 // Панель керування одна — onyxoverlay (і в меню, і в грі).
 void App::openQS() { sys::showOverlay(); }
 
+// Власний колір вкладки: «Усі ігри» — синій, Homebrew — бурштиновий (як скло під ним)
+static Color tabColor(int tab, Color other) { return tab == 0 ? rgb(0x6b9bff) : tab == 1 ? rgb(0xffa84c) : other; }
+
 // Бібліотека (як у SteamOS): сітка всіх ігор по 6 у ряд, одна рамка фокуса їде на пружині, сітка прокручується.
 void App::drawLibrary(float dt) {
     // Без власної шторки: бібліотека лежить на тому самому живому фоні, що й головний екран.
     hits.push_back({ { 0, LibraryScroll::top, 1280, 696 - LibraryScroll::top }, HBlock, 0, 0 });
     nvgSave(vg);
+    // «Усі ігри» ↔ Homebrew — скляною лопастю, а не гортанням. До вкладок: скло лежить під ними
+    const bool onGlass = drawGlass(dt, 1 - .65f * tabMoveA);
 
     // Вкладки — у верхньому рядку, в капсулі за розміром вмісту, по центру екрана. Між аватаром («островом») і значками
     // (tabsL / tabsR з drawTop) капсула лише зсувається, щоб не налізти; не влазить — займає весь проміжок і прокручується.
@@ -471,7 +476,7 @@ void App::drawLibrary(float dt) {
             for (int p=0; p<n; ++p) {
                 if (widths[p] <= 0) continue;
                 const float on = std::max(0.f, 1-std::fabs(f-p)), w = SEG + ON * on;
-                fillRound(dx, cy - DOT_H / 2, w, DOT_H, DOT_H / 2, withA(mix(INK, accent(), on), (1-open) * (.32f + .68f * on)));
+                fillRound(dx, cy - DOT_H / 2, w, DOT_H, DOT_H / 2, withA(mix(INK, tabColor(tabOrder[p], accent()), on), (1-open) * (.32f + .68f * on)));
                 dx += w + DOT_GAP;
             }
             if (open < .5f) hits.push_back({{left,y,width,H},HLibTab,libTab,0});   // дотик по смужці розгортає вкладки
@@ -480,7 +485,9 @@ void App::drawLibrary(float dt) {
         nvgGlobalAlpha(vg, open);
         scissor(left,y,width,H);
         const float sx = x+pos[i]+(pos[j]-pos[i])*(f-i), sw = widths[i]+(widths[j]-widths[i])*(f-i), sh = H - 2 * P;
-        fillRound(sx, y + P, sw, sh, sh / 2, rgb(0xffffff, Uint8(40 + 21 * tabMoveA)));
+        // «Усі ігри» — синя пігулка, Homebrew — бурштинова (щоб вкладку було видно одразу), колекції — біла, як була
+        const auto pill = [&](int t) { const bool own = t == TabAll || t == TabHb; return own ? tabColor(t, INK) : rgb(0xffffff, Uint8(40 + 21 * tabMoveA)); };
+        fillRound(sx, y + P, sw, sh, sh / 2, mix(pill(tabOrder[i]), pill(tabOrder[j]), f - i));
         constexpr float FADE = 28;                            // обрізана край капсули вкладка плавно гасне
         for (int p=0; p<n; ++p) {
             const int t = tabOrder[p];
@@ -488,7 +495,8 @@ void App::drawLibrary(float dt) {
             if (l>=r || widths[p] <= 0) continue;
             const float on = 1-std::min(1.f,std::fabs(f-p)), mid = x+pos[p]+widths[p]/2;
             const float edge = std::clamp(std::min(mid-left, left+width-mid) / FADE, 0.f, 1.f);
-            textMid(tabName(t),18,Semi,mid,cy,withA(mix(INK3,INK,on),edge),Center,int(widths[p]-28));
+            const Color lit = t == TabAll || t == TabHb ? rgb(0x0e1420) : INK;   // на кольоровій пігулці — темний текст
+            textMid(tabName(t),18,Semi,mid,cy,withA(mix(INK3,lit,on),edge),Center,int(widths[p]-28));
             if (open > .5f) hits.push_back({{l,y,r-l,H},HLibTab,t,0});
         }
         resetScissor();
@@ -516,12 +524,14 @@ void App::drawLibrary(float dt) {
     morphT = std::max(0.f, morphT - dt);
     if (snapLibrary) morphT = 0;                              // показали знову — плитки на місцях без доїзду (знімається після кадру)
     const float e = 1 - (1 - libSwitch) * (1 - libSwitch) * (1 - libSwitch);   // ease-out
-    if (libSwitch < .999f && libPrevTab != libTab) {
-        const float outE = std::min(1.f, libSwitch * 1.6f);
-        drawLibGrid(libPrevTab, -libSwitchDir * 140 * outE, 1 - outE, false, dt);
+    if (!onGlass) {
+        if (libSwitch < .999f && libPrevTab != libTab) {
+            const float outE = std::min(1.f, libSwitch * 1.6f);
+            drawLibGrid(libPrevTab, -libSwitchDir * 140 * outE, 1 - outE, false, dt);
+        }
+        drawLibGrid(libTab, libSwitchDir * 140 * (1 - e), e * (1 - .65f * tabMoveA), true, dt);   // вкладку рухають — сітка тьмяніє
     }
-    drawLibGrid(libTab, libSwitchDir * 140 * (1 - e), e * (1 - .65f * tabMoveA), true, dt);   // вкладку рухають — сітка тьмяніє
-    drawPageStrip(e * (1 - .65f * tabMoveA));
+    drawPageStrip((onGlass ? 1.f : e) * (1 - .65f * tabMoveA));
     nvgRestore(vg);
     snapLibrary = false;                                      // перший кадр після показу вже на місці
 }
@@ -566,8 +576,8 @@ void App::drawCard(int tab, int pos, float tx, float ty, float w, float a, bool 
     // обкладинка проявляється за 0,22 с поверх кольорової заглушки, а не з'являється різко
     const u64 uid = cardUid(card);
     float fade = 0;
-    if (*im) { const auto it = coverBorn.try_emplace(uid, time).first; fade = std::clamp((time - it->second) / .22f, 0.f, 1.f); }
-    else coverBorn.erase(uid);
+    if (*im) { const auto it = snapping ? coverBorn.end() : coverBorn.try_emplace(uid, time).first; fade = snapping ? 1.f : std::clamp((time - it->second) / .22f, 0.f, 1.f); }
+    else if (!snapping) coverBorn.erase(uid);
     if (fade < 1) { fillRound(tx, ty, w, w, r, withA(tint, a)); textCentered(letter, int(w * .31f), Semi, tx + w / 2, ty + w / 2, withA(INK, a * (1 - fade))); }
     if (*im) image(*im, tx, ty, w, w, r, a * fade);
     if (ring) focusRect = { tx, ty, w, w };

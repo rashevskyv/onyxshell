@@ -1366,6 +1366,7 @@ int App::run() {
         bgPrepare();                                          // мініатюри вбудованих фонів — у свої текстури, до кадру
         lookThumbPoll();
         bgSync();
+        glassPrepare(dt);                                     // знімки шарів для скла Homebrew — теж до кадру
         sys::stage("begin frame");
         hideUnderlay(testOpen() || (setA > .99f && (zone == ZSet || zone == ZModal)));   // та сама умова, що в draw(): налаштування закривають усе
         const auto msSince = [](u64 t) { return float(armTicksToNs(armGetSystemTick() - t)) / 1e6f; };

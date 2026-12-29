@@ -85,6 +85,7 @@ void beginFrame();
     void  imageFill(const Image& img, float x, float y, float w, float h, float radius, float alpha = 1);   // заповнити рамку з обрізанням, як cover
     // Мініатюра, намальована в окрему текстуру (до beginFrame, не всередині кадру): спершу under — шейдер на всю текстуру,
     // потім draw — NanoVG у координатах екрана 1280×720. Текстура з mip-рівнями, тож у малій картці без «драбинок».
-    Image renderThumb(int w, int h, const std::function<void()>& under, const std::function<void()>& draw);
+    // transparent — шар із прозорим тлом (пікселі з домноженою прозорістю), а не картинка на чорному
+    Image renderThumb(int w, int h, const std::function<void()>& under, const std::function<void()>& draw, bool transparent = false);
     void drawTopoRaw(float t);                    // «Топографія» в поточний кадровий буфер, без копіювання на екран
 }

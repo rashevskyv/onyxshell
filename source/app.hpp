@@ -920,6 +920,13 @@ private:
     void drawDock(float dt);                              // пігулка значків по центру внизу
     void backing(float x, float y, float w, float h, float r, int alpha = 110);   // підкладка капсул (лівий «острів» — темніший)
     float tabsA = 0, tabsShowAt = -10;                    // вкладки видно, поки ними користуються (L/R, стік на них), далі ховаються
+    // Скляна лопасть Homebrew (glass.cpp): t — 0 «Усі ігри», 1 Homebrew
+    struct { Image games, brew, frost; float t = 0, shot = 0; bool again = false; } glass;
+    void glassPrepare(float dt);                          // перед кадром
+    bool drawGlass(float dt, float alpha);
+    void glassDrop();
+    Image glassLayer(int tab);
+    bool snapping = false;                                // малюємо знімок шару
     float drawPlaying(float x, float cy, float labelA);   // «Грає» біля аватара: обкладинка запущеної гри; дотик — назад у гру
     float playingWidth();
     void pillRing(float cx, float cy, float w, float h, float a = 1.f);   // рамка фокуса довкола пігулки «острова»
