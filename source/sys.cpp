@@ -285,6 +285,18 @@ std::string nacpName(NacpStruct& nacp) {
     return R_SUCCEEDED(nacpGetLanguageEntry(&nacp, &lang)) && lang ? lang->name : "";
 }
 
+Game gameInfo(u64 id) {
+    Game g;
+    g.id = id;
+    auto data = std::make_unique<NsApplicationControlData>();
+    u64 size = 0;
+    if (R_SUCCEEDED(nsGetApplicationControlData(NsApplicationControlSource_Storage, id, data.get(), sizeof *data, &size)) && size >= sizeof(NacpStruct)) {
+        g.name = nacpName(data->nacp);
+        g.startupUser = data->nacp.startup_user_account;
+    }
+    return g;
+}
+
 void startLoadingGames(AccountUid user, std::vector<GameStamp> known) {
     if (loader.joinable()) loader.join();
     ready = false;

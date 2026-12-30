@@ -208,11 +208,26 @@ static int createGame(u64 id, AccountUid uid) {
 
 // Гри більше немає — закрили з меню (closeGame) чи закрилась сама (головний цикл). Усе, що прибираємо після гри, — лише тут.
 static bool g_hadApp = false;
+static u64 g_requestedId = 0;                              // гра, яку попросила запустити запущена програма
 static void forgetGame() {
     g_hadApp = true;
     appletApplicationClose(&g_app);
-    g_hasApp = false; g_appId = 0;
+    g_hasApp = false; g_appId = 0; g_requestedId = 0;
     remove(lockcard::kPath);                               // картка гри на екрані блокування — лише поки гра запущена
+}
+
+// Програма просить запустити іншу (Kefir Hub: «Запустити гру», демо → повна версія). Стандартне меню закриває її й
+// запускає названу; тут запуск — через меню (з вибором профілю), коли ця закриється.
+// Параметр запуску, який міг передати той, хто просить, не переноситься.
+static void onLaunchRequest() {
+    AppletApplication a;
+    u64 id = 0;
+    Result rc = appletPopLaunchRequestedApplication(&a);
+    if (R_SUCCEEDED(rc)) { rc = appletApplicationGetApplicationId(&a, &id); appletApplicationClose(&a); }
+    log("launch request: %016lX (0x%X)", (unsigned long)id, rc);
+    if (R_FAILED(rc) || !g_hasApp) return;
+    g_requestedId = id;
+    appletApplicationRequestExit(&g_app);                  // примусово не завершуємо: Kefir Hub виходить сам і ще пише на SD
 }
 
 static void closeGame() {
@@ -1063,6 +1078,7 @@ int main(int, char**) {
                 else onWake();
                 if (g_btHave) { g_btNext = nowSec() + kBtFirstTry; g_btUntil = nowSec() + kBtGiveUp; }
                 break;
+            case 50: onLaunchRequest(); break;
             case 51: { Result r = appletApproveToDisplay(); log("approve to display: 0x%X", r); break; }
             // Коди за переліком uLaunch (ul::system::AppletMessage): 27 — сон через перегрів, 28 — через низький заряд,
             // 29 — AutoPowerDown (автоматичний сон за бездіяльності з idle:sys), 33 — витягли SD-карту.
@@ -1089,6 +1105,7 @@ int main(int, char**) {
         if (g_hasApp && appletApplicationCheckFinished(&g_app)) {
             Msg m; m.kind = GameExited; m.a = g_appId; m.b = u64(appletApplicationGetExitReason(&g_app));
             log("app finished, reason %lu", (unsigned long)m.b);
+            const u64 wanted = g_requestedId;
             forgetGame();
             if (g_uiOpen && g_after == AfterNothing && !g_windowPending) { send(m); appletRequestToGetForeground(); }   // і тому, що лише стартує
             else {                                               // інтерфейсу немає чи він закривається: запустити, а про збій гри скаже він
@@ -1096,6 +1113,7 @@ int main(int, char**) {
                 g_pauseSince = -1;   // закрилась, поки засинали: сну не буде, але блокування — так
                 g_viaGame = false;
                 if (m.b) { g_noteFlag = FlagGameFailed; g_noteArg = m.a; }
+                else if (wanted) { g_noteFlag = FlagLaunchRequest; g_noteArg = wanted; }
                 if (lock && g_uiOpen) g_lockNext = true;
                 openMenu(lock && !g_asleep ? FlagLock : 0);
             }

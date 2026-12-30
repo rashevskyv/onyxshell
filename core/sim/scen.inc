@@ -7,6 +7,9 @@ static int scen(int c,char**v){ std::string k=c>1?v[1]:""; auto boot=[](World&x)
  S["menu_sleep_twice"]={[=](World&x){game(x);x.after(5000,[]{w->home();});x.after(8000,[]{w->power();});x.after(12000,[]{w->power();});x.after(13100,[]{w->power();});x.after(17000,[]{w->power();});p3(x,18500);},22};
  S["lock_mash"]={[=](World&x){game(x);x.after(5000,[]{w->power();});x.after(7000,[]{w->power();});for(int i=0;i<8;i++)x.after(7800+i*180,[]{w->power();});x.after(13000,[]{if(w->asleep)w->power();});p3(x,14500);},19};
  S["menu_no_game"]={[=](World&x){boot(x);x.after(3000,[]{w->power();});x.after(6000,[]{w->power();});p3(x,7000);},10};
+ // Програма просить запустити іншу гру (повідомлення 50) і закривається: меню має дістати id і прапорець запуску
+ S["launch_request"]={[=](World&x){game(x);x.after(5000,[]{w->msgs.push_back(50);w->gameDies();});
+    x.after(6500,[]{if(!(w->init.b&FlagLaunchRequest)||w->init.c!=0x5678) throw Bad{"menu did not get the launch request"};});p3(x,7000);},9};
  S["home_routes"]={[=](World&x){
     boot(x);
     x.after(2500,[]{menuHomeHid();});

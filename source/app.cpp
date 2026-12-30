@@ -1143,6 +1143,8 @@ void App::openStart(u64 flags) {
     snapLibrary = true;                                     // меню живе між показами: прокрутка лишилась старою — без анімації центрування
     if (flags & homeipc::FlagAfterHomebrew) snd::play(snd::EntAlbum);   // повернулись із hbmenu чи іншої .nro
     if (flags & homeipc::FlagStartFailed) { snd::play(snd::Error); notify(sys::operationError("Помилка запуску гри", Result(sys::homeArg()))); }
+    if ((flags & homeipc::FlagLaunchRequest) && zone != ZLock)   // програма попросила іншу гру: запуск, як із бібліотеки
+        later([this, id = sys::homeArg()] { forwardTile.g = sys::gameInfo(id); appNro.clear(); launch(Forward); }, .3f);
     if ((flags & homeipc::FlagOpenSettings) && zone != ZLock) openSettings();
     if (flags & homeipc::FlagAfterNetwork) {
         openSettingsAt(SetNetwork);

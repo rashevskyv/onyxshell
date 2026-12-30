@@ -25,7 +25,8 @@ enum : u64 { FlagBoot = 1, FlagAfterHomebrew = 2, FlagAfterNetwork = 4, FlagNetw
               FlagLock = 32,          // після сну з гри: екран блокування, за ним — назад у гру
               FlagGameFailed = 64, FlagStartFailed = 128,
               FlagOpenSettings = 256,
-              FlagUnderLock = 1024 }; // меню стартує під екраном блокування onyxoverlay: без звуку   // з панелі onyxoverlay поверх гри
+              FlagUnderLock = 1024,   // меню стартує під екраном блокування onyxoverlay: без звуку   // з панелі onyxoverlay поверх гри
+              FlagLaunchRequest = 2048 }; // програма попросила запустити гру; c у Init — її id
 struct Msg { u32 kind = 0; u64 a = 0, b = 0, c = 0; };
 constexpr const char* UI_NRO = "sdmc:/config/onyxshell/onyxshell.nro";
 constexpr const char* LAUNCH_REQUEST = "sdmc:/config/onyxshell/launch.txt";   // меню пише, який .nro запустити; читають ядро й onyxloader
