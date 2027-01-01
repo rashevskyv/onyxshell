@@ -1,3 +1,3 @@
 #pragma once
-#define NXS_VERSION "1.0.392"
-#define NXS_BUILT "30.12 01:15"
+#define NXS_VERSION "1.0.393"
+#define NXS_BUILT "02.01 00:07"
